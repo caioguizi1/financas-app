@@ -2,8 +2,8 @@
  * Faturas de cartão: ciclos (fechamento → vencimento), totais e conferência com o banco.
  * Regra: compra ANTES do dia de fechamento entra na fatura do ciclo; no dia ou depois, vai pra próxima.
  */
-import { addDays, dateOf, parse } from './dates';
-import { eventosEntre, pagamentoCartao, pagamentoFatura } from './engine';
+import { addDays } from './dates';
+import { cicloCartao, cicloDoVenc, eventosEntre, fechaReal, outroCiclo, pagamentoCartao, pagamentoFatura, vencReal } from './engine';
 import { uid } from './money';
 import { cobrancas } from './cobrancas';
 import type { Cartao, Data, Evento, ISODate, Lancamento, Recorrente } from './types';
@@ -21,11 +21,12 @@ export interface Fatura {
   antecipada: boolean;
 }
 
-/** Data de fechamento do ciclo que vence em `venc`. */
+/** Data de fechamento (real) do ciclo que vence em `venc`. */
 export function fechamentoDe(c: Cartao, venc: ISODate): ISODate {
-  const v = parse(venc);
-  return dateOf(v.getFullYear(), v.getMonth() - (c.vencimento <= c.fechamento ? 1 : 0), c.fechamento);
+  return fechaReal(c, cicloDoVenc(c, venc));
 }
+/** v2.59 · A fatura teve datas diferentes das do cadastro (vindas do PDF)? */
+export const datasDaFatura = (c: Cartao, venc: ISODate) => c.datas?.[cicloDoVenc(c, venc)];
 /** Um dia de compra que cai com certeza na fatura que vence em `venc`. */
 export const diaDoCiclo = (c: Cartao, venc: ISODate) => addDays(fechamentoDe(c, venc), -1);
 
@@ -50,9 +51,9 @@ export function pagarFatura(D: Data, c: Cartao, venc: ISODate, data: ISODate | n
  * e a ABERTA (recebendo compras hoje).
  */
 export function faturasAtuais(D: Data, c: Cartao, hoje: ISODate): Fatura[] {
-  const vAberta = pagamentoCartao(c, hoje);
-  const va = parse(vAberta);
-  const vAnterior = dateOf(va.getFullYear(), va.getMonth() - 1, c.vencimento);
+  const vN = cicloCartao(c, hoje);
+  const vAberta = vencReal(c, vN);
+  const vAnterior = vencReal(c, outroCiclo(c, vN, -1));
   const out: Fatura[] = [];
   if (vAnterior >= hoje) out.push(fatura(D, c, vAnterior, 'fechada'));
   out.push(fatura(D, c, vAberta, 'aberta'));
@@ -95,10 +96,10 @@ export function agruparFaturas(evs: Evento[], cartoes: Cartao[]): Evento[] {
 export function faturasAnteriores(D: Data, c: Cartao, hoje: ISODate, maxMeses = 36): Fatura[] {
   const atuais = new Set(faturasAtuais(D, c, hoje).map((f) => f.vencimento));
   const primeira = D.lancamentos.filter((l) => l.cartaoId === c.id).reduce((m, l) => (l.data < m ? l.data : m), hoje);
-  const va = parse(pagamentoCartao(c, hoje));
+  const vN = cicloCartao(c, hoje);
   const vencs: ISODate[] = [];
   for (let k = 1; k <= maxMeses; k++) {
-    const v = dateOf(va.getFullYear(), va.getMonth() - k, c.vencimento);
+    const v = vencReal(c, outroCiclo(c, vN, -k));
     if (v < addDays(primeira, -62)) break;
     if (!atuais.has(v)) vencs.push(v);
   }

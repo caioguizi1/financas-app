@@ -38,6 +38,8 @@ export function EditCartao({ cartao }: { cartao?: Cartao }) {
   const salvar = () => {
     if (!ok) return;
     const final: Cartao = { ...c, fechamento: c.fechamento!, vencimento: c.vencimento!, id, nome: c.nome.trim() || 'Cartão', estimativa: estimativa || undefined };
+    // v2.59: mudou o dia normal → as datas especiais de faturas (do PDF) eram relativas ao dia antigo: saem
+    if (cartao && (final.fechamento !== cartao.fechamento || final.vencimento !== cartao.vencimento)) delete final.datas;
     const ajustes = fats.map((f) => ajusteFatura({ ...f, cartao: final }, valorDe(f))).filter(Boolean) as Lancamento[];
     mutate((d) => ({
       ...d,

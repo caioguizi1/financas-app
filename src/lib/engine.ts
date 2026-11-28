@@ -6,14 +6,46 @@ import { agrupado, ocorrencias, pagamentosAgrupados, pausado, reembolsosDoFixo }
 export const SUF_REEMBOLSO = '~reembolso';
 import type { Cartao, Data, Evento, ISODate, Recorrente } from './types';
 
-/** Data em que uma compra no cartão sai da conta: o vencimento da fatura em que ela cai. */
-export function pagamentoCartao(c: Cartao, compra: ISODate): ISODate {
+/*
+ * Ciclos do cartão. Cada fatura tem uma IDENTIDADE: o vencimento "normal", pelos dias do cadastro.
+ * v2.59: o banco às vezes muda as datas de uma fatura pelo calendário (fecha 28 em vez de 30, vence 5 em vez
+ * de 7). Essas datas reais ficam em `c.datas[identidade]` e valem só pra aquela fatura.
+ */
+const somaMes = (c: Cartao, vN: ISODate, k: number) => { const v = parse(vN); return dateOf(v.getFullYear(), v.getMonth() + k, c.vencimento); };
+/** Ciclo `k` meses depois (ou antes) de outro, pela identidade. */
+export const outroCiclo = somaMes;
+/** Fechamento normal (dia do cadastro) da fatura de identidade `vN`. */
+export function fechaNormal(c: Cartao, vN: ISODate): ISODate {
+  const v = parse(vN);
+  return dateOf(v.getFullYear(), v.getMonth() - (c.vencimento <= c.fechamento ? 1 : 0), c.fechamento);
+}
+/** Vencimento real da fatura (o do PDF, se foi diferente; senão o normal). */
+export const vencReal = (c: Cartao, vN: ISODate): ISODate => c.datas?.[vN]?.vence ?? vN;
+/** Fechamento real da fatura: compras a partir dele vão pra próxima. */
+export const fechaReal = (c: Cartao, vN: ISODate): ISODate => c.datas?.[vN]?.fecha ?? fechaNormal(c, vN);
+/** Identidade da fatura a partir de um vencimento (real ou normal). */
+export function cicloDoVenc(c: Cartao, venc: ISODate): ISODate {
+  for (const [vN, d] of Object.entries(c.datas ?? {})) if (d.vence === venc) return vN;
+  const v = parse(venc);
+  return dateOf(v.getFullYear(), v.getMonth(), c.vencimento);
+}
+/** Em qual fatura (identidade) cai uma compra: antes do fechamento real, na do ciclo; no dia ou depois, na próxima. */
+export function cicloCartao(c: Cartao, compra: ISODate): ISODate {
   const d = parse(compra);
-  const y = d.getFullYear();
   let m = d.getMonth();
   if (d.getDate() >= c.fechamento) m++; // depois do fechamento → próxima fatura
   if (c.vencimento <= c.fechamento) m++; // vencimento cai no mês seguinte ao fechamento
-  return dateOf(y, m, c.vencimento);
+  const vN = dateOf(d.getFullYear(), m, c.vencimento);
+  if (!c.datas) return vN;
+  const ant = somaMes(c, vN, -1);
+  if (compra < fechaReal(c, ant)) return ant; // a anterior fechou mais tarde que o normal
+  if (compra >= fechaReal(c, vN)) return somaMes(c, vN, 1); // esta fechou mais cedo que o normal
+  return vN;
+}
+
+/** Data em que uma compra no cartão sai da conta: o vencimento (real) da fatura em que ela cai. */
+export function pagamentoCartao(c: Cartao, compra: ISODate): ISODate {
+  return vencReal(c, cicloCartao(c, compra));
 }
 
 /** Data em que a fatura sai da conta: o vencimento, ou a data em que o usuário pagou/agendou. */
@@ -105,8 +137,8 @@ function calcularEventos(D: Data, de: ISODate, ate: ISODate): Evento[] {
     for (let i = 0; i < n; i++) {
       const adiar = c ? 0 : l.adiar ?? 0;
       const compra = dateOf(pd.getFullYear(), pd.getMonth() + i + adiar, pd.getDate());
-      const fv = l.fatura ? parse(l.fatura) : null;
-      const venc = c ? (fv ? dateOf(fv.getFullYear(), fv.getMonth() + i, c.vencimento) : pagamentoCartao(c, compra)) : undefined;
+      // presa a uma fatura (importada/ajuste): a parcela i cai i ciclos depois dela
+      const venc = c ? (l.fatura ? vencReal(c, somaMes(c, cicloDoVenc(c, l.fatura), i)) : pagamentoCartao(c, compra)) : undefined;
       const pg = c ? pagamentoFatura(D, c, venc!) : undefined;
       const cash = pg ? pg.data : compra;
       if (cash >= de && cash <= ate) {
@@ -147,16 +179,14 @@ export function estimativas(D: Data, reais: Evento[], hoje: ISODate, fim: ISODat
   const out: Evento[] = [];
   for (const c of D.cartoes) {
     if (!c.estimativa) continue;
-    let venc = pagamentoCartao(c, hoje); // fatura aberta
-    for (let k = 0; k < 24 && venc <= fim; k++) {
+    let vN = cicloCartao(c, hoje); // fatura aberta
+    for (let k = 0, venc = vencReal(c, vN); k < 24 && venc <= fim; k++, vN = somaMes(c, vN, 1), venc = vencReal(c, vN)) {
       const lancado = -reais.filter((e) => e.cartaoId === c.id && e.venc === venc).reduce((a, e) => a + e.valor, 0);
       const falta = c.estimativa - lancado;
       const pg = pagamentoFatura(D, c, venc);
       if (falta > 0 && pg.data >= hoje) {
         out.push({ data: pg.data, venc, valor: -falta, desc: `Estimativa · ${c.nome}`, cat: 'fatura', ico: '📊', ref: `est:${c.id}:${venc}`, cartao: c.nome, cartaoId: c.id, estimativa: true, criado: 0 });
       }
-      const v = parse(venc);
-      venc = dateOf(v.getFullYear(), v.getMonth() + 1, c.vencimento);
     }
   }
   return out;

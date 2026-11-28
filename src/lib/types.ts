@@ -55,6 +55,11 @@ export interface Cartao {
   vencimento: number;
   /** Gasto típico por fatura (centavos). Preenche faturas futuras com uma estimativa. */
   estimativa?: number;
+  /**
+   * v2.59 · Datas reais de uma fatura específica, quando o banco muda pelo calendário (ex.: vence dia 5 em vez
+   * de 7). Chave: o vencimento "normal" daquela fatura (pelo dia do cadastro). Vem do PDF importado.
+   */
+  datas?: Record<ISODate, { fecha?: ISODate; vence?: ISODate }>;
 }
 
 export interface Lancamento {

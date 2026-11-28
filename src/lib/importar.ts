@@ -5,7 +5,7 @@
  */
 import { catE } from './categories';
 import { addDays, addMonths, dateOf, monthKey, parse, pad } from './dates';
-import { eventosEntre, pagamentoCartao } from './engine';
+import { cicloDoVenc, eventosEntre, fechaNormal, outroCiclo, pagamentoCartao, vencReal } from './engine';
 import { uid } from './money';
 import { normalizar, sugerir } from './smart';
 import { ativaEm } from './versions';
@@ -280,14 +280,33 @@ export function paraLancamentos(itens: Item[], tipo: TipoImport, cartao?: Cartao
       base.valor = Math.abs(i.valor) * i.parcela.n;
     }
     if (venc) {
-      const v = parse(venc);
-      base.fatura = dateOf(v.getFullYear(), v.getMonth() - ((i.parcela?.i ?? 1) - 1), cartao.vencimento);
+      // presa à fatura do PDF (pela identidade dela): a parcela i/n começou i−1 faturas antes
+      base.fatura = outroCiclo(cartao, cicloDoVenc(cartao, venc), -((i.parcela?.i ?? 1) - 1));
     } else if (i.parcela) {
       const d = parse(i.data);
       base.data = dateOf(d.getFullYear(), d.getMonth() - (i.parcela.i - 1), d.getDate());
     }
     return base;
   });
+}
+
+/**
+ * v2.59 · Datas que o PDF informa, só pra ESSA fatura: o cartão continua com os dias do cadastro e ganha
+ * `datas[identidade] = { fecha, vence }` quando o banco mudou pelo calendário. A identidade é o vencimento
+ * normal mais perto do que o PDF diz. Datas iguais às normais não são guardadas.
+ */
+export function comDatasDoPDF(c: Cartao, venc?: ISODate, fecha?: ISODate): Cartao {
+  if (!venc) return c;
+  const v = parse(venc);
+  const perto = [-1, 0, 1].map((k) => dateOf(v.getFullYear(), v.getMonth() + k, c.vencimento))
+    .sort((a, b) => Math.abs(parse(a).getTime() - v.getTime()) - Math.abs(parse(b).getTime() - v.getTime()))[0];
+  const datas = { ...(c.datas ?? {}) };
+  const d: { fecha?: ISODate; vence?: ISODate } = {};
+  if (venc !== perto) d.vence = venc;
+  if (fecha && fecha !== fechaNormal(c, perto)) d.fecha = fecha;
+  if (d.vence || d.fecha) datas[perto] = d; else delete datas[perto];
+  const { datas: _x, ...sem } = c;
+  return Object.keys(datas).length ? { ...sem, datas } : sem;
 }
 
 export interface Reajuste { venc: ISODate; antes: number; depois: number }
@@ -300,7 +319,7 @@ export interface Reajuste { venc: ISODate; antes: number; depois: number }
  */
 export function encaixar(D: Data, novos: Lancamento[], cartao: Cartao, venc: ISODate): { lancamentos: Lancamento[]; reajustes: Reajuste[] } {
   const ehAjuste = (l: Lancamento) => l.cartaoId === cartao.id && l.cat === 'fatura' && l.desc.startsWith('Ajuste fatura');
-  const vencDe = (l: Lancamento) => l.fatura ?? pagamentoCartao(cartao, l.data);
+  const vencDe = (l: Lancamento) => (l.fatura ? vencReal(cartao, cicloDoVenc(cartao, l.fatura)) : pagamentoCartao(cartao, l.data));
   // quanto a importação põe em cada fatura futura
   const porVenc = new Map<ISODate, number>();
   for (const e of eventosEntre({ ...D, lancamentos: novos, recorrentes: [] }, addDays(venc, 1), addDays(venc, 31 * 50)))

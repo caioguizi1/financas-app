@@ -2,7 +2,8 @@ import { AnimatePresence, m } from 'motion/react';
 import { useMemo, useState } from 'react';
 import { CAT_IN, CAT_OUT, catE, catN } from '../lib/categories';
 import { dm, mesCurto, today } from '../lib/dates';
-import { analisar, encaixar, lerArquivo, marcarAdiados, paraLancamentos, preparar, type Item, type MetaFatura, type TipoImport } from '../lib/importar';
+import { analisar, comDatasDoPDF, encaixar, lerArquivo, marcarAdiados, paraLancamentos, preparar, type Item, type MetaFatura, type TipoImport } from '../lib/importar';
+import { cicloDoVenc } from '../lib/engine';
 import type { Cartao, Data } from '../lib/types';
 import { registrar } from '../lib/importacoes';
 import { brl, uid } from '../lib/money';
@@ -18,6 +19,7 @@ import { CartaoMini, Ico } from '../ui/Ico';
 import { Aviso } from '../ui/Aviso';
 import { CatGlyph, CatTile } from '../ui/CatIco';
 import { nomeExib } from '../ui/nome';
+import { ICalendar } from '../ui/Icons';
 
 const MOTIVO: Record<string, string> = { duplicado: 'já lançado', parcela: 'parcela de compra já importada', fixo: 'já é fixo', pagamento: 'pagamento da fatura', entrada: 'estorno/crédito' };
 const fmt = (iso: string) => `${dm(iso)}/${iso.slice(2, 4)}`;
@@ -33,7 +35,7 @@ export function ImportarSheet({ cartaoId }: { cartaoId?: string }) {
   const [usarTipico, setUsarTipico] = useState(true);
   const [meta, setMeta] = useState<MetaFatura>({});
   const [nomeArquivo, setNomeArquivo] = useState<string>();
-  const [ajustarDias, setAjustarDias] = useState(true);
+  const [ajustarDias, setAjustarDias] = useState(false);
   const [catAberta, setCatAberta] = useState<string | null>(null);
   /** itens que você marcou "Todo mês? Virar fixo" (pela chave do nome) */
   const [virarFixo, setVirarFixo] = useState<Set<string>>(() => new Set());
@@ -76,8 +78,14 @@ export function ImportarSheet({ cartaoId }: { cartaoId?: string }) {
   // dias de fechamento/vencimento que a fatura informa (quando diferem do cadastro)
   const diaFecha = meta.fechamento ? +meta.fechamento.slice(8) : undefined;
   const diaVence = meta.vencimento ? +meta.vencimento.slice(8) : undefined;
-  const cartaoFinal: Cartao | undefined = cartao && ajustarDias ? { ...cartao, fechamento: diaFecha ?? cartao.fechamento, vencimento: diaVence ?? cartao.vencimento } : cartao;
-  const difDias = !!cartao && ((diaFecha && diaFecha !== cartao.fechamento) || (diaVence && diaVence !== cartao.vencimento));
+  // v2.59: por padrão as datas do PDF valem SÓ pra esta fatura (o banco muda pelo calendário); marcando
+  // "o banco mudou o dia de vez", vira o novo dia normal do cartão (como era antes desta versão)
+  const comDatas = cartao && tipo === 'fatura' ? comDatasDoPDF(cartao, meta.vencimento, meta.fechamento) : cartao;
+  const datasDesta = comDatas && meta.vencimento ? comDatas.datas?.[cicloDoVenc(comDatas, meta.vencimento)] : undefined;
+  const difDias = !!cartao && !!datasDesta;
+  const cartaoFinal: Cartao | undefined = !cartao ? cartao : ajustarDias && difDias
+    ? (({ datas: _d, ...c }) => ({ ...c, fechamento: diaFecha ?? cartao.fechamento, vencimento: diaVence ?? cartao.vencimento }))(cartao)
+    : comDatas;
 
   // como a importação se encaixa no que já existe (valores informados à mão nas faturas seguintes)
   const plano = useMemo(() => {
@@ -182,7 +190,7 @@ export function ImportarSheet({ cartaoId }: { cartaoId?: string }) {
         {tipo === 'fatura' && meta.vencimento && (
           <div className={`imp-venc ${meta.vencimento < today() ? 'passada' : ''}`}>
             <b>{meta.vencimento < today() ? `Fatura que venceu em ${fmt(meta.vencimento)}` : `Fatura que vence em ${fmt(meta.vencimento)}`}</b>
-            <span>{meta.fechamento ? `Fechou em ${fmt(meta.fechamento)}. ` : ''}{meta.vencimento < today()
+            <span>{meta.fechamento && !difDias ? `Fechou em ${fmt(meta.fechamento)}. ` : ''}{meta.vencimento < today()
               ? 'Já foi paga: entra como histórico e não mexe no saldo de hoje. As parcelas que continuam caem sozinhas nas próximas faturas.'
               : 'Ainda vai sair da conta: entra na previsão no dia do vencimento.'}</span>
           </div>
@@ -195,8 +203,18 @@ export function ImportarSheet({ cartaoId }: { cartaoId?: string }) {
           </div>
         )}
         {difDias && cartao && (
-          <label className="imp-opt"><input type="checkbox" checked={ajustarDias} onChange={(e) => setAjustarDias(e.target.checked)} />
-            <span>Corrigir o {cartao.nome} como na fatura: fecha dia <b>{diaFecha ?? cartao.fechamento}</b>{diaFecha !== cartao.fechamento ? ` (era ${cartao.fechamento})` : ''}, vence dia <b>{diaVence ?? cartao.vencimento}</b>{diaVence !== cartao.vencimento ? ` (era ${cartao.vencimento})` : ''}</span></label>
+          <div className="imp-datas">
+            <div className="imp-datas-h"><ICalendar size={18} /><b>Datas desta fatura</b></div>
+            <div className="imp-datas-l">
+              {meta.fechamento && <span>Fecha <b>{dm(meta.fechamento)}</b>{diaFecha !== cartao.fechamento ? <em> (normal: dia {cartao.fechamento})</em> : null}</span>}
+              {meta.vencimento && <span>Vence <b>{dm(meta.vencimento)}</b>{diaVence !== cartao.vencimento ? <em> (normal: dia {cartao.vencimento})</em> : null}</span>}
+            </div>
+            <div className="imp-datas-s">{ajustarDias
+              ? <>Daqui pra frente o {cartao.nome} fecha dia <b>{diaFecha ?? cartao.fechamento}</b> e vence dia <b>{diaVence ?? cartao.vencimento}</b>.</>
+              : <>Vale só pra esta fatura: sai da conta em <b>{meta.vencimento ? dm(meta.vencimento) : ''}</b>. As próximas continuam no dia {cartao.vencimento}.</>}</div>
+            <label className="imp-opt imp-datas-o"><input type="checkbox" checked={ajustarDias} onChange={(e) => setAjustarDias(e.target.checked)} />
+              <span>O banco mudou o dia de vez: usar fecha {diaFecha ?? cartao.fechamento} · vence {diaVence ?? cartao.vencimento} daqui pra frente</span></label>
+          </div>
         )}
         {plano && plano.reajustes.length > 0 && (
           <div className="imp-conf">

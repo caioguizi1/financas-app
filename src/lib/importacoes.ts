@@ -1,4 +1,5 @@
 /** Histórico de faturas importadas: o que foi enviado pra cada cartão, conferência e desfazer. */
+import { cicloDoVenc } from './engine';
 import { uid } from './money';
 import type { Data, ISODate, Importacao, Lancamento } from './types';
 
@@ -19,7 +20,15 @@ export function remover(d: Data, id: string): Data {
   const r = d.importacoes?.find((x) => x.id === id);
   if (!r) return d;
   const ids = new Set(r.ids);
-  return { ...d, lancamentos: d.lancamentos.filter((l) => !ids.has(l.id)), importacoes: d.importacoes!.filter((x) => x.id !== id) };
+  // v2.59: as datas reais que vieram com essa fatura saem junto
+  const cartoes = d.cartoes.map((c) => {
+    if (c.id !== r.cartaoId || !r.venc || !c.datas) return c;
+    const datas = { ...c.datas };
+    delete datas[cicloDoVenc(c, r.venc)];
+    const { datas: _x, ...sem } = c;
+    return Object.keys(datas).length ? { ...sem, datas } : sem;
+  });
+  return { ...d, cartoes, lancamentos: d.lancamentos.filter((l) => !ids.has(l.id)), importacoes: d.importacoes!.filter((x) => x.id !== id) };
 }
 
 /** Importações de um cartão, da fatura mais recente pra mais antiga. */

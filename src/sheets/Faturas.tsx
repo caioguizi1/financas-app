@@ -1,7 +1,7 @@
 import { useState } from 'react';
 
 import { dm, today } from '../lib/dates';
-import { ajusteFatura, faturasAnteriores, faturasAtuais, pagarFatura } from '../lib/faturas';
+import { ajusteFatura, datasDaFatura, faturasAnteriores, faturasAtuais, pagarFatura } from '../lib/faturas';
 import { brl } from '../lib/money';
 import type { Lancamento } from '../lib/types';
 import { closeSheet, openSheet, useData, withUndo } from '../store';
@@ -71,7 +71,7 @@ export function FaturasSheet({ cartaoId }: { cartaoId: string }) {
           <div key={f.vencimento} className="fat-box">
             <div className="fat-h">
               <span className={`fat-tag ${f.status}`}>{f.status === 'fechada' ? 'Fechada' : 'Aberta'}</span>
-              <span className="mut small">{f.status === 'fechada' ? `fechou ${fmt(f.fecha)}` : `fecha ${fmt(f.fecha)}`} · vence <b>{fmt(f.vencimento)}</b></span>
+              <span className="mut small">{f.status === 'fechada' ? `fechou ${fmt(f.fecha)}` : `fecha ${fmt(f.fecha)}`} · vence <b>{fmt(f.vencimento)}</b>{datasDaFatura(c, f.vencimento) ? ' · datas do PDF' : ''}</span>
             </div>
             {f.itens.length ? (
               <div className="fat-itens">
