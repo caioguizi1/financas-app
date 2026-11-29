@@ -95,3 +95,18 @@ export function oQueMuda(de: Recorrente, para: Recorrente, cartoes: Cartao[]): s
   if ((para.reembolso?.pct ?? 0) !== (de.reembolso?.pct ?? 0)) out.push(para.reembolso ? `reembolso ${para.reembolso.pct}%` : 'sem reembolso');
   return out.join(' · ') || 'mesma configuração';
 }
+
+/**
+ * v2.60 · Nome, categoria e ícone são do fixo inteiro, não de um período: valem em todas as versões da
+ * série (passadas e agendadas). Antes, renomear mudava só a versão aberta e, num fixo com mudança
+ * agendada, o mês seguinte continuava com o nome antigo.
+ */
+export function identidadeNaSerie(recs: Recorrente[], serie: string, campos: Partial<Pick<Recorrente, 'desc' | 'cat' | 'ico'>>): Recorrente[] {
+  if (!Object.keys(campos).length) return recs;
+  return recs.map((r) => {
+    if (serieDe(r) !== serie) return r;
+    const n = { ...r, ...campos };
+    if ('ico' in campos && campos.ico === undefined) delete n.ico;
+    return n;
+  });
+}

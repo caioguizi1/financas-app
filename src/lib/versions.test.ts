@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { eventosEntre } from './engine';
 import { ano13, EXTRAS, proxData } from './extras';
-import { aplicarAlteracao, cancelarVersao, encerrar, oQueMuda, substituirRenda, versoes } from './versions';
+import { aplicarAlteracao, cancelarVersao, encerrar, identidadeNaSerie, oQueMuda, substituirRenda, versoes } from './versions';
 import type { Data, Recorrente } from './types';
 
 const aluguel: Recorrente = { id: 'a', tipo: 'saida', desc: 'Aluguel', cat: 'casa', valor: 250_000, dia: 10, inicio: '2026-01' };
@@ -85,5 +85,19 @@ describe('extras', () => {
   it('próxima data rola pro ano seguinte', () => {
     expect(proxData('2026-11-23', 1, 28)).toBe('2027-02-28');
     expect(proxData('2026-01-10', 1, 28)).toBe('2026-02-28');
+  });
+});
+
+describe('v2.60 · nome, categoria e ícone valem no fixo inteiro', () => {
+  it('renomear um fixo com mudança agendada renomeia também os meses da mudança (e os passados)', () => {
+    const agendado = aplicarAlteracao([aluguel], 'a', { cartaoId: 'picpay', meio: 'credito' }, '2026-12');
+    const r = identidadeNaSerie(aplicarAlteracao(agendado, 'a', { desc: 'Financiamento apê' }, 'sempre'), 'a', { desc: 'Financiamento apê' });
+    expect(versoes(r, 'a').map((v) => v.desc)).toEqual(['Financiamento apê', 'Financiamento apê']);
+    expect(eventosEntre(D(r), '2026-10-01', '2027-01-31').map((e) => e.desc)).toEqual(Array(4).fill('Financiamento apê'));
+  });
+  it('não mexe em outros fixos; tirar o ícone tira em todas', () => {
+    const outro = { ...aluguel, id: 'b', desc: 'Outro' };
+    const r = identidadeNaSerie([{ ...aluguel, ico: '🏠' }, { ...aluguel, id: 'a2', serie: 'a', inicio: '2026-12', ico: '🏠' }, outro], 'a', { cat: 'moradia', ico: undefined });
+    expect(r.map((x) => [x.id, x.cat, 'ico' in x])).toEqual([['a', 'moradia', false], ['a2', 'moradia', false], ['b', aluguel.cat, false]]);
   });
 });

@@ -5,7 +5,7 @@ import { SmartDesc, SmartHint } from '../ui/Smart';
 import { addMonths, dm, mesCurto, monthKey, today } from '../lib/dates';
 import { jaCobrouNoMes, proximaCobranca } from '../lib/cobrancas';
 import { brl } from '../lib/money';
-import { aplicarAlteracao, cancelarVersao, encerrar as encerrarRec, oQueMuda, serieDe, versoes, type Vigencia } from '../lib/versions';
+import { aplicarAlteracao, cancelarVersao, encerrar as encerrarRec, identidadeNaSerie, oQueMuda, serieDe, versoes, type Vigencia } from '../lib/versions';
 import { VigenciaPicker } from './Renda';
 import { uid } from '../lib/money';
 import type { Recorrente, Tipo } from '../lib/types';
@@ -98,7 +98,15 @@ export function EditRec({ rec, tipo = 'saida' }: { rec?: Draft; tipo?: Tipo }) {
     if (falta) return;
     const final = montar();
     const { id: _id, inicio: _ini, fim: _fim, serie: _s, ...mudancas } = final;
-    mutate((d) => ({ ...d, recorrentes: novo ? [...d.recorrentes, final] : aplicarAlteracao(d.recorrentes, final.id, mudancas, mudouRegra && !ehAgendada ? vig : 'sempre'), aprendido: r.desc.trim() ? aprender(d.aprendido ?? {}, final.desc, final.tipo, cat, final.ico) : d.aprendido }));
+    // nome, categoria e ícone valem no fixo inteiro (todas as versões), só o que mudou
+    const ident: Partial<Pick<Recorrente, 'desc' | 'cat' | 'ico'>> = {};
+    if (!novo && rec) {
+      if (final.desc !== rec.desc) ident.desc = final.desc;
+      if (final.cat !== rec.cat) ident.cat = final.cat;
+      if (final.ico !== rec.ico) ident.ico = final.ico;
+    }
+    const serie = novo ? '' : serieDe(final);
+    mutate((d) => ({ ...d, recorrentes: novo ? [...d.recorrentes, final] : identidadeNaSerie(aplicarAlteracao(d.recorrentes, final.id, mudancas, mudouRegra && !ehAgendada ? vig : 'sempre'), serie, ident), aprendido: r.desc.trim() ? aprender(d.aprendido ?? {}, final.desc, final.tipo, cat, final.ico) : d.aprendido }));
     closeSheet();
     toast(novo ? 'Fixo adicionado' : ehAgendada ? `Mudança de ${mesCurto(rec!.inicio!)} atualizada` : mudouRegra && vig !== 'sempre' ? `Atualizado a partir de ${mesCurto(vig)}` : 'Atualizado');
   };
