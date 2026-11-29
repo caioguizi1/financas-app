@@ -146,7 +146,9 @@ export function QuickAdd({ lanc, inicial }: { lanc?: Lancamento; inicial?: Parti
       toast(parcelas > 1 ? `${parcelas}x de ${brl(valorParcela)} lançadas` : `${final.tipo === 'saida' ? 'Saída' : 'Entrada'} de ${brl(final.valor)} lançada`, () => restore(before));
     } else {
       const orig = lanc?.desc ?? '';
-      const renomeou = !!orig && final.desc !== nomeInicial;
+      // v2.61: um lançamento sem nome (aparecia como "Transporte") também pode ganhar nome — antes o
+      // `!!orig` fazia o nome digitado ser descartado sem aviso
+      const renomeou = final.desc !== nomeInicial;
       if (!renomeou) final.desc = orig; // não mexeu no nome: mantém o original do banco
       else delete final.importado; // o nome agora é seu: aparece exatamente como você digitou
       mutate((d) => ({
@@ -154,7 +156,7 @@ export function QuickAdd({ lanc, inicial }: { lanc?: Lancamento; inicial?: Parti
         lancamentos: d.lancamentos.map((x) => (x.id === final.id ? final : x)),
         aprendido: final.desc ? aprender(d.aprendido ?? {}, final.desc, final.tipo, cat, final.ico) : d.aprendido,
         // corrigiu o nome de uma compra do banco: vale pras próximas com o mesmo descritor
-        nomes: renomeou && lanc?.importado && ehBruto(orig) && final.desc ? { ...(d.nomes ?? {}), [normalizar(orig)]: final.desc } : d.nomes,
+        nomes: renomeou && !!orig && lanc?.importado && ehBruto(orig) && final.desc ? { ...(d.nomes ?? {}), [normalizar(orig)]: final.desc } : d.nomes,
       }));
       toast('Atualizado');
     }
