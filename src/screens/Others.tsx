@@ -29,7 +29,7 @@ import { diasSemBackup, exportar, importar, lembrarBackup } from './backup';
 import { Aviso } from '../ui/Aviso';
 import { CatGlyph, useEstiloIco } from '../ui/CatIco';
 import { setEstiloIco } from '../lib/estiloIco';
-import { setAbrirSempreOculto, useAbrirSempreOculto } from '../lib/oculto';
+import { setAbrirSempreOculto, useAbrirSempreOculto, useValoresOcultos } from '../lib/oculto';
 import { CartaoMini, Ico } from '../ui/Ico';
 
 /* ================= Extrato ================= */
@@ -40,6 +40,7 @@ function DiasDoMes({ total, children }: { total: number; children: (lim: number)
 }
 
 export function Extrato() {
+  useValoresOcultos(); // re-renderiza quando o olho troca (valores R$ •••••)
   const D = useData();
   const n = new Date();
   const [[y, mo], setYM] = useState<[number, number]>([n.getFullYear(), n.getMonth()]);
@@ -133,6 +134,7 @@ export function Extrato() {
 
 /* ================= Fixos ================= */
 export function Fixos() {
+  useValoresOcultos(); // re-renderiza quando o olho troca (valores R$ •••••)
   const D = useData();
   const mk = monthKey(today());
   // uma linha por série: a versão de agora (ou a próxima, se ainda vai começar) + a mudança agendada
@@ -185,17 +187,19 @@ export function Fixos() {
 }
 
 /* ================= Ajustes ================= */
+// linha de Ajustes fora do componente: definida dentro, era um componente novo a cada render (recriava as linhas)
+const Row = ({ ico, t, s, onClick }: { ico: React.ReactNode; t: string; s?: string; onClick: () => void }) => (
+  <m.button className="item" onClick={onClick}>
+    <div className="ico">{ico}</div><div className="m"><div className="t">{t}</div>{s && <div className="s">{s}</div>}</div><span className="dim"><IChevron /></span>
+  </m.button>
+);
 export function Ajustes() {
+  useValoresOcultos(); // re-renderiza quando o olho troca (valores R$ •••••)
   const D = useData();
   const [confirm, setConfirm] = useState(false);
   const [tema, setT] = useState<Tema>(getTema);
   const estiloIco = useEstiloIco();
   const sempreOculto = useAbrirSempreOculto();
-  const Row = ({ ico, t, s, onClick }: { ico: React.ReactNode; t: string; s?: string; onClick: () => void }) => (
-    <m.button className="item" onClick={onClick}>
-      <div className="ico">{ico}</div><div className="m"><div className="t">{t}</div>{s && <div className="s">{s}</div>}</div><span className="dim"><IChevron /></span>
-    </m.button>
-  );
   return (
     <>
       <h1 style={{ marginBottom: 6 }}>Ajustes</h1>

@@ -1,4 +1,3 @@
-import { useValoresOcultos } from './lib/oculto';
 import { AnimatePresence, m } from 'motion/react';
 import { MontadaVisivel } from './ui/Lista';
 import { memo, useEffect, useRef, useState } from 'react';
@@ -34,8 +33,6 @@ function Tela({ visivel, children }: { visivel: boolean; children: React.ReactNo
 export default function App() {
   const onboarded = useData().onboarded;
   const tab = useUI((s) => s.tab);
-  // v2.62: esconder/mostrar valores remonta as telas, pra todo valor (até os animados) trocar de uma vez
-  const oculto = useValoresOcultos();
   const arrasto = useArrastoAbas();
   const [, tick] = useState(0);
   const [visitadas, setVisitadas] = useState<Set<Tab>>(() => new Set([tab]));
@@ -91,7 +88,7 @@ export default function App() {
           {!onboarded ? (
             <m.div key="ob" exit={{ opacity: 0, scale: 0.98 }} transition={{ duration: 0.25 }}><Onboarding /></m.div>
           ) : (
-            <m.div key={oculto ? 'main-oculto' : 'main'} initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.18 }}>
+            <m.div key="main" initial={{ opacity: 0 }} animate={{ opacity: 1 }}>
               {/* Telas ficam montadas depois da 1ª visita: trocar de aba não recria nada,
                   e a entrada é uma animação CSS curta (roda no compositor, sem JS por quadro). */}
               {TABS.filter((x) => visitadas.has(x.id)).map(({ id }) => {

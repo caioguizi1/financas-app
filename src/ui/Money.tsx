@@ -2,7 +2,7 @@ import { animate, m, useMotionValue, useTransform } from 'motion/react';
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { AnimatePresence } from 'motion/react';
 import { brl, centsToStr } from '../lib/money';
-import { valoresOcultos } from '../lib/oculto';
+import { useValoresOcultos, valoresOcultos } from '../lib/oculto';
 
 /* ---------- valor grande que reage a cada dígito ---------- */
 export function AmountDisplay({ value, compact, onClick, ativo }: { value: number; compact?: boolean; onClick?: () => void; ativo?: boolean }) {
@@ -20,6 +20,7 @@ export function AmountDisplay({ value, compact, onClick, ativo }: { value: numbe
 /* ---------- número que "rola" até o valor novo ---------- */
 export function AnimatedBRL({ value, sign, className }: { value: number; sign?: boolean; className?: string }) {
   const mv = useMotionValue(value);
+  const oculto = useValoresOcultos();
   const text = useTransform(mv, (v) => brl(Math.round(v), sign));
   const first = useRef(true);
   useEffect(() => {
@@ -27,6 +28,8 @@ export function AnimatedBRL({ value, sign, className }: { value: number; sign?: 
     const c = animate(mv, value, { duration: 0.6, ease: [0.22, 1, 0.36, 1] });
     return c.stop;
   }, [value, mv]);
+  // olho: o texto animado é calculado pelo motion; com os valores escondidos, mostra direto
+  if (oculto) return <span className={className}>{brl(value, sign)}</span>;
   return <m.span className={className}>{text}</m.span>;
 }
 

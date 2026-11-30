@@ -1,5 +1,6 @@
 import { m } from 'motion/react';
 import { useMemo } from 'react';
+import { useValoresOcultos } from '../lib/oculto';
 import { Lista } from './Lista';
 import { mesCurto, today } from '../lib/dates';
 import { fixoDoLancamento, gerarInsights, type Insight } from '../lib/insights';
@@ -27,7 +28,8 @@ function agir(i: Insight) {
 export function InsightsStrip() {
   const D = useData();
   const t = today();
-  const lista = useMemo(() => gerarInsights(D, t), [D, t]);
+  const oculto = useValoresOcultos();
+  const lista = useMemo(() => gerarInsights(D, t), [D, t, oculto]); // eslint-disable-line react-hooks/exhaustive-deps
   if (!lista.length) return null;
   return (
     <>

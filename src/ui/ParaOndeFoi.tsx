@@ -3,6 +3,7 @@
  * Cálculo em src/lib/gastosMes.ts (compra no cartão no mês da compra; fatura não entra).
  */
 import { useMemo, useState } from 'react';
+import { useValoresOcultos } from '../lib/oculto';
 import { catN } from '../lib/categories';
 import { addMonths, dm, MES, MESL, monthKey, today } from '../lib/dates';
 import { gastosDoMes, historicoCat, resumoGastos, type CatMes } from '../lib/gastosMes';
@@ -61,7 +62,8 @@ export function ParaOndeFoi() {
   const atual = monthKey(hoje);
   const [mk, setMk] = useState(atual);
   const [todas, setTodas] = useState(false);
-  const g = useMemo(() => gastosDoMes(D, mk, hoje), [D, mk, hoje]);
+  const oculto = useValoresOcultos();
+  const g = useMemo(() => gastosDoMes(D, mk, hoje), [D, mk, hoje, oculto]); // eslint-disable-line react-hooks/exhaustive-deps
   const comAno = mk.slice(0, 4) !== atual.slice(0, 4);
   const linhas = todas || g.cats.length <= MAX_LINHAS ? g.cats : g.cats.slice(0, MAX_LINHAS - 1);
   const resto = g.cats.slice(linhas.length);

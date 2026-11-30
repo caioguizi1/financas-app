@@ -38,6 +38,35 @@ test.describe('Esconder valores (olho)', () => {
     expect(erros).toEqual([]);
   });
 
+  test('v2.63: tocar no olho não recarrega nem pisca (mesmos elementos, opacidade 1, gráfico não redesenha)', { tag: '@safari' }, async ({ page }) => {
+    const erros = await abrir(page, realista());
+    await page.waitForTimeout(1500); // gráfico já desenhado
+    for (const t of ['Extrato', 'Fixos', 'Início']) await aba(page, t);
+    await page.evaluate(() => {
+      document.querySelectorAll('main .hero, main .chart svg, main .item, .tabbar').forEach((el) => el.setAttribute('data-antes', '1'));
+      (window as any).__menorOpacidade = 1;
+      const raiz = document.querySelector('#app > div') as HTMLElement;
+      const medir = () => { (window as any).__menorOpacidade = Math.min((window as any).__menorOpacidade, Number(getComputedStyle(raiz).opacity)); };
+      (window as any).__timer = setInterval(medir, 10);
+    });
+    const antes = await page.locator('[data-antes]').count();
+    await page.locator('main.on .olho').click();
+    await page.waitForTimeout(500);
+    await expect(page.locator('main.on .hero .big')).toHaveText('R$ •••••');
+    const r = await page.evaluate(() => { clearInterval((window as any).__timer); return { ficaram: document.querySelectorAll('[data-antes]').length, op: (window as any).__menorOpacidade }; });
+    expect(r.ficaram).toBe(antes); // nenhum elemento foi recriado
+    expect(r.op).toBe(1); // a tela não apagou
+    // as outras abas também trocaram, sem recriar
+    await aba(page, 'Extrato');
+    expect(await page.locator('main.on').innerText()).not.toMatch(valorAberto);
+    await page.locator('main.on .olho').count(); // (olho só existe no Início)
+    await aba(page, 'Início');
+    await page.locator('main.on .olho').click(); await page.waitForTimeout(400);
+    await expect(page.locator('main.on .hero .big')).toHaveText(valorAberto);
+    expect(await page.locator('[data-antes]').count()).toBe(antes);
+    expect(erros).toEqual([]);
+  });
+
   test('com valores escondidos, o valor que você digita aparece', async ({ page }) => {
     const erros = await abrir(page, realista());
     await page.locator('main.on .olho').click(); await page.waitForTimeout(700);

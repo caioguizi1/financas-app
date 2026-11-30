@@ -31,10 +31,11 @@ import { nomeExib } from '../ui/nome';
 
 export function Home() {
   const D = useData();
+  // v2.63: o olho só re-renderiza (troca o texto dos valores); antes remontava o app e a tela piscava
+  const oculto = useValoresOcultos();
   const [scrubI, setScrubI] = useState<number | null>(null);
   // v2.62: soltar o dedo deixa o dia escolhido; 'arrastando' só enquanto o dedo está no gráfico
   const [arrastando, setArrastando] = useState(false);
-  const oculto = useValoresOcultos();
   // compra simulada no gráfico (só na tela); some se os dados mudarem, pra não mostrar conta velha
   const sim = useUI((s) => s.sim);
   const visao = useUI((s) => s.visao);
