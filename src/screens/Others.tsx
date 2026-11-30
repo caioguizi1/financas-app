@@ -29,6 +29,7 @@ import { diasSemBackup, exportar, importar, lembrarBackup } from './backup';
 import { Aviso } from '../ui/Aviso';
 import { CatGlyph, useEstiloIco } from '../ui/CatIco';
 import { setEstiloIco } from '../lib/estiloIco';
+import { setAbrirSempreOculto, useAbrirSempreOculto } from '../lib/oculto';
 import { CartaoMini, Ico } from '../ui/Ico';
 
 /* ================= Extrato ================= */
@@ -189,6 +190,7 @@ export function Ajustes() {
   const [confirm, setConfirm] = useState(false);
   const [tema, setT] = useState<Tema>(getTema);
   const estiloIco = useEstiloIco();
+  const sempreOculto = useAbrirSempreOculto();
   const Row = ({ ico, t, s, onClick }: { ico: React.ReactNode; t: string; s?: string; onClick: () => void }) => (
     <m.button className="item" onClick={onClick}>
       <div className="ico">{ico}</div><div className="m"><div className="t">{t}</div>{s && <div className="s">{s}</div>}</div><span className="dim"><IChevron /></span>
@@ -218,6 +220,11 @@ export function Ajustes() {
       <div className="dim hint" style={{ margin: '8px 2px 0' }}>Auto segue o modo do iPhone.</div>
       <div className="lab" style={{ margin: '16px 2px 8px' }}>Figuras das categorias</div>
       <Segmented value={estiloIco} onChange={setEstiloIco} options={[{ v: 'icone', label: <><CatGlyph cat="comida" ico="🍔" forcar="icone" />Ícones</> }, { v: 'emoji', label: <><CatGlyph cat="comida" ico="🍔" forcar="emoji" />Emoji</> }]} />
+      <div className="lab" style={{ margin: '16px 2px 8px' }}>Privacidade</div>
+      <div className="aj-sw">
+        <div><div className="aj-sw-t">Abrir sempre com valores escondidos</div><div className="aj-sw-s">O app abre com R$ ••••• no lugar dos valores. No Início, toque no olho pra ver.</div></div>
+        <button className={`fs-sw${sempreOculto ? ' on' : ''}`} role="switch" aria-checked={sempreOculto} aria-label="Abrir sempre com valores escondidos" onClick={() => setAbrirSempreOculto(!sempreOculto)}><i /></button>
+      </div>
       <h2>Seus dados</h2>
       <div className="mut small" style={{ margin: '-4px 2px 10px' }}>Tudo fica salvo só neste aparelho. Faça backup de vez em quando.</div>
       {lembrarBackup(D) && <Aviso nivel="atencao" style={{ marginBottom: 10 }}>{D.backupEm ? <>Seu último backup foi há <b>{diasSemBackup(D.backupEm)} dias</b>.</> : <>Você ainda não fez nenhum backup.</>} Se o iPhone for trocado ou o app apagado, os dados vão junto. Leva 10 segundos: toque em <b>Exportar backup</b> e salve no iCloud.</Aviso>}

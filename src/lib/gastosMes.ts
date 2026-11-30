@@ -5,6 +5,7 @@
  * - Fixos: a ocorrência do mês, quando já aconteceu (no mês atual, só até hoje).
  * - Fora: pagamento de fatura (senão as compras do cartão contariam duas vezes), estimativas, entradas.
  */
+import { brl } from './money';
 import { addMonths, dateOf, monthKey, parse } from './dates';
 import { freqDe, ocorrencias } from './recorrencia';
 import { ativaEm } from './versions';
@@ -77,6 +78,6 @@ export function resumoGastos(g: GastosMes, nome: (cat: string) => string): strin
   const top = g.cats[0];
   const partes = [`${nome(top.cat)} leva ${Math.round(top.pct * 100)}%.`];
   const subiu = g.cats.filter((c) => c.antes > 0 && c.total - c.antes >= 5_000 && c.total / c.antes >= 1.15).sort((a, b) => (b.total - b.antes) - (a.total - a.antes))[0];
-  if (subiu) partes.push(`${nome(subiu.cat)} subiu ${Math.round((subiu.total - subiu.antes) / 100).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL', maximumFractionDigits: 0 })} em relação ao mês passado.`);
+  if (subiu) partes.push(`${nome(subiu.cat)} subiu ${brl(Math.round((subiu.total - subiu.antes) / 100) * 100).replace(/,00$/, '')} em relação ao mês passado.`);
   return partes.join(' ');
 }

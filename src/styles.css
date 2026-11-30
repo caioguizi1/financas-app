@@ -1172,3 +1172,32 @@ html { touch-action: manipulation }
 .imp-datas-s { color: var(--mut); font-size: 13px; line-height: 1.4 }
 .imp-datas-s b { color: var(--text) }
 .imp-datas-o { margin: 10px 0 0; padding-top: 10px; border-top: 1px solid var(--line); font-size: 13px }
+
+/* v2.62 · dia escolhido no gráfico: fica marcado, com "Ver tudo" e volta pra hoje */
+.hero .lbl-linha { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 18px }
+.lbl-hoje { display: inline-flex; align-items: center; gap: 3px; margin: -8px -6px -8px 0; padding: 6px 10px; border: 0; border-radius: 999px; background: color-mix(in srgb, var(--acc) 18%, transparent); color: var(--acc-hi); font: 600 12px/1 inherit; text-transform: none; letter-spacing: 0 }
+.lbl-hoje .ic-l { margin: 0 }
+.sub-ver { display: flex; align-items: center; gap: 8px; width: 100%; padding: 0; margin: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left }
+.sub-ver-t { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
+.sub-ver-b { flex: none; display: inline-flex; align-items: center; color: var(--acc-hi); font-weight: 600; font-size: 13.5px }
+.sub-ver-b .ic-l { margin: 0 0 0 1px }
+.dia-nav { display: flex; align-items: center; justify-content: space-between; margin: 0 0 12px }
+.dia-nav button { display: inline-flex; align-items: center; gap: 2px; min-width: 76px; padding: 9px 10px; border: 1px solid var(--line); border-radius: 12px; background: var(--card2); color: var(--text); font: 600 13.5px/1 inherit }
+.dia-nav button:last-child { justify-content: flex-end }
+.dia-nav button:disabled { visibility: hidden }
+.dia-nav button .ic-l { margin: 0 }
+.dia-nav-d { color: var(--mut); font-size: 13.5px }
+.dia-resumo { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 0 0 14px }
+.dia-resumo > div { background: var(--card2); border: 1px solid var(--line); border-radius: 14px; padding: 10px 12px; display: grid; gap: 3px }
+.dia-resumo span { color: var(--mut); font-size: 12.5px }
+.dia-resumo b { font-size: 16px }
+
+/* v2.62 · olho (esconder valores) e a opção em Ajustes */
+.lbl-t { display: inline-flex; align-items: center; gap: 4px }
+.olho { display: inline-grid; place-items: center; width: 34px; height: 34px; margin: -10px 0 -10px -2px; border-radius: 50%; color: var(--acc-hi); background: none; border: 0; cursor: pointer }
+.olho .ic-l { margin: 0 }
+.olho:active { background: color-mix(in srgb, var(--acc) 16%, transparent) }
+.aj-sw { display: flex; align-items: center; gap: 12px; background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 12px 14px }
+.aj-sw > div { flex: 1; min-width: 0 }
+.aj-sw-t { font-weight: 600; font-size: 15px }
+.aj-sw-s { color: var(--mut); font-size: 13px; margin-top: 2px; line-height: 1.35 }

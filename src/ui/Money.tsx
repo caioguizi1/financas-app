@@ -2,6 +2,7 @@ import { animate, m, useMotionValue, useTransform } from 'motion/react';
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { AnimatePresence } from 'motion/react';
 import { brl, centsToStr } from '../lib/money';
+import { valoresOcultos } from '../lib/oculto';
 
 /* ---------- valor grande que reage a cada dígito ---------- */
 export function AmountDisplay({ value, compact, onClick, ativo }: { value: number; compact?: boolean; onClick?: () => void; ativo?: boolean }) {
@@ -10,7 +11,7 @@ export function AmountDisplay({ value, compact, onClick, ativo }: { value: numbe
     <div className={`amount ${value ? '' : 'zero'} ${compact ? 'compact' : ''} ${onClick ? 'tap' : ''} ${ativo ? 'ativo' : ''}`} {...toque}>
       {/* pulso a cada dígito em CSS (antes: um componente animado por valor, caro ao abrir a janela) */}
       <div key={value} className={`v num ${value ? 'pulse' : ''}`}>
-        <small>R$</small>{centsToStr(value)}
+        <small>R$</small>{valoresOcultos() && !ativo && value ? '•••••' : centsToStr(value)}
       </div>
     </div>
   );

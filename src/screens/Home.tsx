@@ -18,6 +18,8 @@ import { faturasAtuais } from '../lib/faturas';
 import { trechoNegativo } from '../lib/insights';
 import { agruparFaturas } from '../lib/faturas';
 import { BalanceChart } from '../ui/Chart';
+import { DiaSheet } from '../sheets/Dia';
+import { setValoresOcultos, useValoresOcultos } from '../lib/oculto';
 import { FolgaSheet, QuantoFalta, QuantoFaltaSheet } from '../ui/QuantoFalta';
 import { Button } from '../ui/Controls';
 import { EvItem } from '../ui/Items';
@@ -30,6 +32,9 @@ import { nomeExib } from '../ui/nome';
 export function Home() {
   const D = useData();
   const [scrubI, setScrubI] = useState<number | null>(null);
+  // v2.62: soltar o dedo deixa o dia escolhido; 'arrastando' só enquanto o dedo está no gráfico
+  const [arrastando, setArrastando] = useState(false);
+  const oculto = useValoresOcultos();
   // compra simulada no gráfico (só na tela); some se os dados mudarem, pra não mostrar conta velha
   const sim = useUI((s) => s.sim);
   const visao = useUI((s) => s.visao);
@@ -103,13 +108,27 @@ export function Home() {
             </m.div>
           )}
         </AnimatePresence>
-        <div className="lbl">{sp ? diaLabel(sp.d) : 'Saldo hoje'}</div>
+        <div className="lbl lbl-linha">
+          <span className="lbl-t">{sp ? diaLabel(sp.d) : 'Saldo hoje'}
+            {!sp && <button className="olho" aria-label={oculto ? 'Mostrar valores' : 'Esconder valores'} aria-pressed={oculto} onClick={() => setValoresOcultos(!oculto)}>
+              <Ico n={oculto ? 'olhoFechado' : 'olho'} size={17} />
+            </button>}
+          </span>
+          {sp && !arrastando && <button className="lbl-hoje" onClick={() => setScrubI(null)} aria-label="Voltar pro saldo de hoje"><Ico n="fechar" size={14} />Hoje</button>}
+        </div>
         <div className={`big num ${shown < 0 ? 'neg' : ''}`}>{sp ? brl(sp.v) : <AnimatedBRL value={vm.hoje} />}</div>
         <div className="sub">
           <AnimatePresence presenceAffectsLayout={false} mode="wait" initial={false}>
+            {sp && !arrastando && spEvs.length > 0 ? (
+              <m.button key={`ver-${sp.d}`} className="sub-ver" onClick={() => openSheet(<DiaSheet d={sp.d} />)} initial={{ opacity: 0, y: 4 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -4 }} transition={{ duration: 0.12 }}>
+                <span className="sub-ver-t">{spEvs.map((e) => `${nomeExib(e.desc)} ${brl(e.valor, true)}`).join(' · ')}</span>
+                <span className="sub-ver-b">Ver tudo<Ico n="avancar" size={14} /></span>
+              </m.button>
+            ) : (
             <m.span key={sp ? sp.d : 'hint'} initial={{ opacity: 0, y: 4 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -4 }} transition={{ duration: 0.12 }}>
               {sp ? (spEvs.length ? spEvs.map((e) => `${nomeExib(e.desc)} ${brl(e.valor, true)}`).join(' · ') : 'Sem movimentação neste dia') : vm.pendV ? `${brl(vm.pendV, true)} ainda hoje · arraste no gráfico pra ver qualquer dia` : 'Toque e arraste no gráfico pra ver qualquer dia'}
             </m.span>
+            )}
           </AnimatePresence>
         </div>
         {sim && (
@@ -118,7 +137,7 @@ export function Home() {
             <span className="g"><i className="l-sim" />Com a compra ({sim.opcoes[0].parcelas === 1 ? 'à vista' : `${sim.opcoes[0].parcelas}x`})</span>
           </div>
         )}
-        <BalanceChart pts={vm.fut} onScrub={setScrubI} ghost={sim?.opcoes[0].pts} marcas={marcas?.pontos} faixas={marcas?.faixas} />
+        <BalanceChart pts={vm.fut} onScrub={(i) => { setArrastando(i != null); setScrubI(i); }} onEnd={() => setArrastando(false)} sel={scrubI} ghost={sim?.opcoes[0].pts} marcas={marcas?.pontos} faixas={marcas?.faixas} />
       </m.div>
 
       {sim ? (

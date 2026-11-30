@@ -1,5 +1,5 @@
 import { m } from 'motion/react';
-import { useId, useRef } from 'react';
+import { useEffect, useId, useRef } from 'react';
 import { MES, parse } from '../lib/dates';
 import type { Ponto } from '../lib/engine';
 
@@ -13,7 +13,7 @@ export interface MarcaGrafico { d: string; rot: string; nota?: string; tipo: 'tr
 /** trecho a sombrear no gráfico (ex.: cada vez que o saldo fica negativo) */
 export interface FaixaGrafico { de: string; ate: string }
 
-export function BalanceChart({ pts, onScrub, ghost, marcas, faixas }: { pts: Ponto[]; onScrub: (i: number | null) => void; ghost?: Ponto[]; marcas?: MarcaGrafico[]; faixas?: FaixaGrafico[] }) {
+export function BalanceChart({ pts, onScrub, onEnd, sel, ghost, marcas, faixas }: { pts: Ponto[]; onScrub: (i: number | null) => void; onEnd?: () => void; sel?: number | null; ghost?: Ponto[]; marcas?: MarcaGrafico[]; faixas?: FaixaGrafico[] }) {
   const id = useId().replace(/:/g, '');
   const svgRef = useRef<SVGSVGElement>(null);
   const crossRef = useRef<SVGLineElement>(null);
@@ -44,12 +44,20 @@ export function BalanceChart({ pts, onScrub, ghost, marcas, faixas }: { pts: Pon
     crossRef.current?.style.setProperty('opacity', '1');
     onScrub(i);
   };
-  const end = () => { crossRef.current?.style.setProperty('opacity', '0'); onScrub(null); };
+  // v2.62: com onEnd, soltar o dedo deixa o dia escolhido (a linha fica) — dá pra ver tudo dele
+  const end = () => { if (onEnd) return onEnd(); crossRef.current?.style.setProperty('opacity', '0'); onScrub(null); };
+  useEffect(() => {
+    if (sel === undefined) return;
+    if (sel === null) { crossRef.current?.style.setProperty('opacity', '0'); return; }
+    crossRef.current?.setAttribute('x1', String(sx(sel)));
+    crossRef.current?.setAttribute('x2', String(sx(sel)));
+    crossRef.current?.style.setProperty('opacity', '1');
+  }, [sel, n]); // eslint-disable-line react-hooks/exhaustive-deps
 
   return (
     <div
       className="chart"
-      onPointerDown={(e) => { (e.target as Element).setPointerCapture?.(e.pointerId); scrub(e.clientX); }}
+      onPointerDown={(e) => { try { (e.target as Element).setPointerCapture?.(e.pointerId); } catch { /* ponteiro sintético */ } scrub(e.clientX); }}
       onPointerMove={(e) => (e.buttons || e.pointerType === 'mouse') && scrub(e.clientX)}
       onPointerUp={end} onPointerLeave={end} onPointerCancel={end}
     >
