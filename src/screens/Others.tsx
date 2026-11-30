@@ -1,11 +1,11 @@
 import { AnimatePresence, m } from 'motion/react';
 import { porMes } from '../lib/recorrencia';
 import { useEffect, useState, type ReactNode } from 'react';
-import { diaLabel, dm, MESL, monthKey, today } from '../lib/dates';
+import { diaLabel, dm, mesCurto, MESL, monthKey, today } from '../lib/dates';
 import { resumoMes } from '../lib/engine';
 import { ativaEm, serieDe } from '../lib/versions';
 import { agruparFaturas, comprasNoCartao, fixosNoCartao } from '../lib/faturas';
-import type { Recorrente } from '../lib/types';
+import type { Data, Recorrente } from '../lib/types';
 import { ExtraSheet } from '../sheets/Extras';
 import { ImportarSheet } from '../sheets/Importar';
 import { CarteiraSheet } from '../sheets/Carteira';
@@ -29,6 +29,7 @@ import { diasSemBackup, exportar, importar, lembrarBackup } from './backup';
 import { Aviso } from '../ui/Aviso';
 import { CatGlyph, useEstiloIco } from '../ui/CatIco';
 import { setEstiloIco } from '../lib/estiloIco';
+import { ImportacoesTodasSheet } from '../sheets/ImportacoesTodas';
 import { setAbrirSempreOculto, useAbrirSempreOculto, useValoresOcultos } from '../lib/oculto';
 import { CartaoMini, Ico } from '../ui/Ico';
 
@@ -187,6 +188,13 @@ export function Fixos() {
 }
 
 /* ================= Ajustes ================= */
+/** "nov, out, set · 2 cartões" — os últimos meses importados e de quantos cartões. */
+function resumoImportadas(D: Data) {
+  const fs = (D.importacoes ?? []).filter((x) => x.tipo === 'fatura' && x.venc).sort((a, b) => (b.venc! > a.venc! ? 1 : -1));
+  const meses = [...new Set(fs.map((x) => mesCurto(monthKey(x.venc!)).split('/')[0]))].slice(0, 3).join(', ');
+  const n = new Set(fs.map((x) => x.cartaoId)).size;
+  return `${meses} · ${n} ${n === 1 ? 'cartão' : 'cartões'}`;
+}
 // linha de Ajustes fora do componente: definida dentro, era um componente novo a cada render (recriava as linhas)
 const Row = ({ ico, t, s, onClick }: { ico: React.ReactNode; t: string; s?: string; onClick: () => void }) => (
   <m.button className="item" onClick={onClick}>
@@ -208,6 +216,7 @@ export function Ajustes() {
         <Row ico={<Ico n="nome" size={20} />} t="Nome" s={D.perfil.nome} onClick={() => openSheet(<EditNome />)} />
         {D.cartoes.length > 0 && <Row ico={<Ico n="carteira" size={20} />} t="Carteira e faturas" s={D.cartoes.map((c) => c.nome).join(', ')} onClick={() => openSheet(<CarteiraSheet />)} />}
         <Row ico={<Ico n="importar" size={20} />} t="Importar fatura ou extrato" s="Opcional · CSV, OFX ou PDF" onClick={() => openSheet(<ImportarSheet />)} />
+        {(D.importacoes ?? []).some((x) => x.tipo === 'fatura') && <Row ico={<Ico n="cronograma" size={20} />} t="Faturas importadas" s={resumoImportadas(D)} onClick={() => openSheet(<ImportacoesTodasSheet />)} />}
         <Row ico={<Ico n="saldo" size={20} />} t="Conferir saldo com o banco" s={`Último ajuste: ${dm(D.saldo.data)}`} onClick={() => openSheet(<AjustarSaldo />)} />
         <Row ico={<CatGlyph cat="salario" ico="💼" size={20} solo />} t="Minha renda" s={resumoRenda()} onClick={() => openSheet(<RendaSheet />)} />
         <Row ico={<CatGlyph cat="extra" ico="🎁" size={20} solo />} t="Recebimentos extras" s="13º, PLR, férias, bônus, IR" onClick={() => openSheet(<ExtraSheet />)} />

@@ -13,7 +13,7 @@ const HOJE = '2026-11-23';
 const base = (): Data => ({
   v: 1, onboarded: true, perfil: { nome: 'Caio' }, saldo: { valor: 40000, data: HOJE, ts: 1000 }, uso: {},
   cartoes: [
-    { id: 'pp', nome: 'PicPay', fechamento: 9, vencimento: 15, estimativa: 300000 },
+    { id: 'pp', nome: 'PicPay', fechamento: 9, vencimento: 15, estimativa: 300000, estimativaModo: 'total' }, // típico antigo (total da fatura)
     { id: 'it', nome: 'Itaú', fechamento: 31, vencimento: 7 },
   ],
   recorrentes: [
@@ -83,6 +83,18 @@ describe('auditoria do saldo e do gráfico', () => {
     for (const venc of ['2026-12-15', '2027-01-15', '2027-02-15']) {
       const tot = -p.evs.filter((e) => e.cartaoId === 'pp' && e.venc === venc).reduce((a, e) => a + e.valor, 0);
       expect(tot).toBe(300000);
+    }
+  });
+
+  it('v2.64: típico à vista — completa só as compras sem parcela; parcela da TV e o Celular (fixo) vêm por cima', () => {
+    const Dv = { ...D, cartoes: D.cartoes.map((c) => (c.id === 'pp' ? { ...c, estimativaModo: undefined } : c)) };
+    const pv = projecao(Dv, 120, HOJE);
+    for (const venc of ['2027-01-15', '2027-02-15']) {
+      const evs = pv.evs.filter((e) => e.cartaoId === 'pp' && e.venc === venc);
+      const avista = -evs.filter((e) => (e.lanc && !e.parcela) || e.estimativa).reduce((a, e) => a + e.valor, 0);
+      expect(avista).toBe(300000); // à vista lançado + estimativa = típico
+      expect(evs.some((e) => e.desc.startsWith('TV '))).toBe(true);
+      expect(evs.some((e) => e.desc === 'Celular')).toBe(true);
     }
   });
 

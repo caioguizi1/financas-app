@@ -83,7 +83,8 @@ export function EvItem({ e, showDate = true }: { e: Evento; showDate?: boolean }
 export function CompraCartaoItem({ l, cartao, venc }: { l: Lancamento; cartao: Cartao; venc: ISODate | null }) {
   const edit = () => openSheet(<QuickAdd lanc={l} />);
   const n = l.parcelas ?? 1;
-  const sub = [cartao.nome, venc ? `fatura ${dm(venc)}` : '', n > 1 ? `${n}x de ${brl(Math.floor(l.valor / n))}` : ''].filter(Boolean).join(' · ').replace(/R\$ /g, 'R$\u00a0');
+  const fim = l.fimParcelas ? `${l.fimParcelas.motivo === 'antecipada' ? 'antecipada' : 'cancelada'} em ${mesCurto(monthKey(l.fimParcelas.venc))}` : '';
+  const sub = [cartao.nome, venc ? `fatura ${dm(venc)}` : '', n > 1 ? `${n}x de ${brl(Math.floor(l.valor / n))}` : '', fim].filter(Boolean).join(' · ').replace(/R\$ /g, 'R$\u00a0');
   return (
     <SwipeRow id={`cc-${l.id}`} onTap={edit} onEdit={edit} onDelete={() => apagarLanc(l.id)}>
       <div className="item no-cartao">

@@ -84,7 +84,7 @@ describe('análise (meses seguintes e padrões)', () => {
     expect(a.porCategoria.map((c) => c.cat)).toEqual(['compras', 'comida', 'assinaturas']); // parcelado nunca vira 'contas'
     expect(a.proximosMeses.slice(0, 3).map((m) => [m.mes, m.valor])).toEqual([['2026-12', 50000], ['2027-01', 30000], ['2027-02', 0]]);
     expect(a.assinaturas.map((i) => i.desc)).toEqual(['Netflix']);
-    expect(a.tipicoSugerido).toBe(65000);
+    expect(a.tipicoSugerido).toBe(15000); // v2.64: só o à vista (iFood 100 + Netflix 50); as parcelas já entram sozinhas
   });
 });
 

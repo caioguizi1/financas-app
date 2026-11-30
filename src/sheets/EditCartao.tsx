@@ -38,6 +38,8 @@ export function EditCartao({ cartao }: { cartao?: Cartao }) {
   const salvar = () => {
     if (!ok) return;
     const final: Cartao = { ...c, fechamento: c.fechamento!, vencimento: c.vencimento!, id, nome: c.nome.trim() || 'Cartão', estimativa: estimativa || undefined };
+    // v2.64: mexeu no gasto típico → passa a ser o à vista (o modo antigo "total" só fica se não mexeu)
+    if (estimativa !== (cartao?.estimativa ?? 0) || !estimativa) delete final.estimativaModo;
     // v2.59: mudou o dia normal → as datas especiais de faturas (do PDF) eram relativas ao dia antigo: saem
     if (cartao && (final.fechamento !== cartao.fechamento || final.vencimento !== cartao.vencimento)) delete final.datas;
     const ajustes = fats.map((f) => ajusteFatura({ ...f, cartao: final }, valorDe(f))).filter(Boolean) as Lancamento[];
@@ -74,7 +76,8 @@ export function EditCartao({ cartao }: { cartao?: Cartao }) {
               linhas={[
                 ...fats.map((f) => ({ id: f.vencimento, label: `${f.status === 'fechada' ? 'Fechada' : 'Aberta'} · vence ${fmt(f.vencimento)}`, valor: valorDe(f),
                   nota: !novo && valorDe(f) !== f.total ? `ajuste de ${brl(valorDe(f) - f.total, true)}` : f.status === 'fechada' ? 'já fechou, ainda não venceu' : `recebendo compras até o dia ${c.fechamento! - 1 || c.fechamento}` })),
-                { id: 'est', label: 'Gasto típico por fatura', valor: estimativa, nota: 'Opcional: média que completa as próximas faturas' },
+                { id: 'est', label: c.estimativaModo === 'total' && estimativa === (cartao?.estimativa ?? 0) ? 'Gasto típico por fatura (total)' : 'Gasto típico à vista por fatura', valor: estimativa,
+                  nota: c.estimativaModo === 'total' && estimativa === (cartao?.estimativa ?? 0) ? 'Valor antigo: o total da fatura, com parcelas. Ao mudar, passa a ser só o à vista.' : 'Opcional: compras sem parcela num mês normal. As parcelas e os fixos já entram sozinhos.' },
               ]}
               ativa={Math.min(ativa, fats.length)} onAtiva={setAtiva}
               onValor={(i, v) => (i < fats.length ? setValores((x) => ({ ...x, [fats[i].vencimento]: v })) : setEstimativa(v))}

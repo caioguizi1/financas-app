@@ -53,8 +53,13 @@ export interface Cartao {
   nome: string;
   fechamento: number;
   vencimento: number;
-  /** Gasto típico por fatura (centavos). Preenche faturas futuras com uma estimativa. */
+  /**
+   * Gasto típico (centavos). Preenche faturas futuras com uma estimativa.
+   * v2.64: é o gasto **à vista** (compras sem parcela) — as parcelas já entram sozinhas.
+   * `estimativaModo: 'total'` = valor antigo, que era o total da fatura (continua funcionando como antes).
+   */
   estimativa?: number;
+  estimativaModo?: 'total';
   /**
    * v2.59 · Datas reais de uma fatura específica, quando o banco muda pelo calendário (ex.: vence dia 5 em vez
    * de 7). Chave: o vencimento "normal" daquela fatura (pelo dia do cadastro). Vem do PDF importado.
@@ -87,6 +92,11 @@ export interface Lancamento {
   adiado?: boolean;
   /** Vencimento da fatura em que o "FIN" apareceu: só nela a compra conta como pulada; nas parcelas seguintes é parcela normal. */
   adiadoEm?: ISODate;
+  /**
+   * v2.64 · Parcelado que parou antes do fim (decidido na conferência da importação): só as `ate` primeiras
+   * parcelas acontecem. `motivo` e a fatura (`venc`) em que se notou ficam pro histórico.
+   */
+  fimParcelas?: { ate: number; motivo: 'antecipada' | 'cancelada'; venc: ISODate };
   criado: number;
 }
 
@@ -175,4 +185,6 @@ export interface Importacao {
   quando: number;
   /** Reconstruída a partir dos lançamentos (importação feita antes do histórico existir). */
   inferida?: boolean;
+  /** v2.64 · Conferência das parcelas: quantas vieram como esperado e o que se decidiu sobre as que não vieram. */
+  parcelas?: { vieram: number; naoVieram: { id: string; desc: string; i: number; n: number; valor: number; escolha: 'antecipada' | 'cancelada' | 'depois' }[] };
 }

@@ -10,7 +10,7 @@ import { uid } from './money';
 import { normalizar, sugerir } from './smart';
 import { ativaEm } from './versions';
 import { bateComFixo } from './recorrencia';
-import type { Cartao, Data, ISODate, Lancamento } from './types';
+import type { Cartao, Data, Evento, ISODate, Lancamento } from './types';
 
 export type TipoImport = 'fatura' | 'extrato';
 
@@ -355,7 +355,9 @@ export interface Analise {
   creditos: number;
   /** Soma das parcelas que ainda vão cair. */
   restante: number;
-  /** Sugestão de gasto típico (total da fatura, arredondado). */
+  /** v2.64 · Compras à vista desta fatura (sem parcela, sem pagamento, sem o que já é fixo). */
+  avistaTipico: number;
+  /** Sugestão de gasto típico: o à vista, arredondado (antes era o total, com as parcelas). */
   tipicoSugerido: number;
   /** Conferências com o que o próprio banco imprimiu. */
   conferencia?: { banco: number; lido: number };
@@ -385,9 +387,10 @@ export function analisar(itens: Item[], ref: ISODate, cartao?: Cartao, meta: Met
   const avista = ok.filter((i) => !i.parcela).reduce((a, i) => a + i.valor, 0);
   const creditos = -itens.filter((i) => i.valor < 0 && i.motivo !== 'pagamento').reduce((a, i) => a + i.valor, 0);
   const restante = parcelados.reduce((a, p) => a + p.faltam * p.valorMes, 0);
+  const avistaTipico = ok.filter((i) => !i.parcela && i.motivo !== 'fixo').reduce((a, i) => a + i.valor, 0);
   return {
     total, porCategoria, maiores: [...ok].sort((a, b) => b.valor - a.valor).slice(0, 5), parcelados, proximosMeses, assinaturas, avista, creditos, restante,
-    tipicoSugerido: Math.round(total / 1000) * 1000,
+    avistaTipico, tipicoSugerido: Math.round(avistaTipico / 1000) * 1000,
     conferencia: meta.totalCompras != null ? { banco: meta.totalCompras, lido: total } : undefined,
     confProxima: meta.proximaFatura != null ? { banco: meta.proximaFatura, calc: proximosMeses[0]?.valor ?? 0 } : undefined,
     confRestante: meta.totalProximas != null ? { banco: meta.totalProximas, calc: restante } : undefined,
@@ -402,4 +405,42 @@ export function marcarAdiados(lancamentos: Lancamento[], itens: Item[], venc?: I
   const ids = new Set(itens.filter((i) => i.adiado && i.jaLancado).map((i) => i.jaLancado!));
   if (!ids.size) return lancamentos;
   return lancamentos.map((l) => (ids.has(l.id) && (!l.adiado || (venc && !l.adiadoEm)) ? { ...l, adiado: true, ...(venc ? { adiadoEm: l.adiadoEm ?? venc } : {}) } : l));
+}
+
+// ---------------- conferência das parcelas (v2.64) ----------------
+export type EscolhaParcela = 'antecipada' | 'cancelada' | 'depois';
+export interface ParcelaFaltando { lanc: Lancamento; i: number; n: number; valor: number; faltam: number; restante: number; sugestao?: EscolhaParcela }
+export interface ConferenciaParcelas { vieram: Evento[]; naoVieram: ParcelaFaltando[]; creditos: Item[] }
+
+/**
+ * Compara as parcelas que o app esperava nesta fatura (compras parceladas que já estavam no app) com o que
+ * veio no PDF. A que não veio pode ter sido antecipada/quitada, cancelada — ou só vem depois.
+ * Crédito do mesmo valor do que faltava pagar da compra (ou com "antecipação" no nome) sugere "antecipada".
+ */
+export function conferirParcelas(D: Data, cartao: Cartao, venc: ISODate, itens: Item[]): ConferenciaParcelas {
+  const vieramIds = new Set(itens.filter((i) => (i.motivo === 'parcela' || i.motivo === 'duplicado') && i.jaLancado).map((i) => i.jaLancado!));
+  const lanc = new Map(D.lancamentos.map((l) => [l.id, l]));
+  const esperadas = eventosEntre(D, addDays(venc, -45), addDays(venc, 45))
+    .filter((e) => e.cartaoId === cartao.id && e.venc === venc && e.lanc && e.parcela && lanc.has(e.ref));
+  const creditos = itens.filter((i) => i.valor < 0 && i.motivo !== 'pagamento');
+  const vieram = esperadas.filter((e) => vieramIds.has(e.ref));
+  const naoVieram = esperadas.filter((e) => !vieramIds.has(e.ref)).map((e) => {
+    const l = lanc.get(e.ref)!;
+    const faltam = e.parcela!.n - e.parcela!.i + 1;
+    const valor = -e.valor;
+    const restante = valor * faltam;
+    const bate = creditos.some((c) => Math.abs(-c.valor - restante) <= 100 * faltam || (/antecip|adiant/i.test(c.desc) && normalizar(c.desc).includes(normalizar(l.desc).split(' ')[0])));
+    return { lanc: l, i: e.parcela!.i, n: e.parcela!.n, valor, faltam, restante, ...(bate ? { sugestao: 'antecipada' as const } : {}) };
+  });
+  return { vieram, naoVieram, creditos };
+}
+
+/** Aplica o que se decidiu: antecipada/cancelada → só as parcelas antes desta fatura acontecem. */
+export function aplicarFimParcelas(lancamentos: Lancamento[], escolhas: { id: string; i: number; escolha: EscolhaParcela }[], venc: ISODate): Lancamento[] {
+  const fim = new Map(escolhas.filter((e) => e.escolha !== 'depois').map((e) => [e.id, e]));
+  if (!fim.size) return lancamentos;
+  return lancamentos.map((l) => {
+    const e = fim.get(l.id);
+    return e ? { ...l, fimParcelas: { ate: e.i - 1, motivo: e.escolha as 'antecipada' | 'cancelada', venc } } : l;
+  });
 }

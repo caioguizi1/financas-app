@@ -134,7 +134,8 @@ function calcularEventos(D: Data, de: ISODate, ate: ISODate): Evento[] {
     const base = Math.floor(l.valor / n);
     const resto = l.valor - base * n;
     const pd = parse(l.data);
-    for (let i = 0; i < n; i++) {
+    const qtd = Math.min(n, l.fimParcelas?.ate ?? n); // v2.64: antecipada/cancelada — as seguintes não acontecem
+    for (let i = 0; i < qtd; i++) {
       const adiar = c ? 0 : l.adiar ?? 0;
       const compra = dateOf(pd.getFullYear(), pd.getMonth() + i + adiar, pd.getDate());
       // presa a uma fatura (importada/ajuste): a parcela i cai i ciclos depois dela
@@ -181,7 +182,9 @@ export function estimativas(D: Data, reais: Evento[], hoje: ISODate, fim: ISODat
     if (!c.estimativa) continue;
     let vN = cicloCartao(c, hoje); // fatura aberta
     for (let k = 0, venc = vencReal(c, vN); k < 24 && venc <= fim; k++, vN = somaMes(c, vN, 1), venc = vencReal(c, vN)) {
-      const lancado = -reais.filter((e) => e.cartaoId === c.id && e.venc === venc).reduce((a, e) => a + e.valor, 0);
+      // v2.64: o típico é à vista — compara só com compras sem parcela (as parcelas e os fixos já estão na fatura)
+      const conta = (e: Evento) => e.cartaoId === c.id && e.venc === venc && (c.estimativaModo === 'total' || (!!e.lanc && !e.parcela));
+      const lancado = -reais.filter(conta).reduce((a, e) => a + e.valor, 0);
       const falta = c.estimativa - lancado;
       const pg = pagamentoFatura(D, c, venc);
       if (falta > 0 && pg.data >= hoje) {

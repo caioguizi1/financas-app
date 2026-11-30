@@ -5,7 +5,7 @@ import { Home } from './screens/Home';
 import { Onboarding } from './screens/Onboarding';
 import { Ajustes, Extrato, Fixos } from './screens/Others';
 import { QuickAdd } from './sheets/QuickAdd';
-import { getData, openSheet, useData, useUI, type Tab } from './store';
+import { avisoMigracao, getData, openSheet, toast, useData, useUI, type Tab } from './store';
 import { preaquecerImagens } from './lib/imagens';
 import { IGear, IHome, IList, IPlus, IRepeat } from './ui/Icons';
 import { SheetHost } from './ui/Sheet';
@@ -37,6 +37,8 @@ export default function App() {
   const [, tick] = useState(0);
   const [visitadas, setVisitadas] = useState<Set<Tab>>(() => new Set([tab]));
   useEffect(() => { setVisitadas((v) => (v.has(tab) ? v : new Set(v).add(tab))); }, [tab]);
+  // v2.64: aviso de migração (ex.: gasto típico virou à vista), uma vez
+  useEffect(() => { if (avisoMigracao) { const m = avisoMigracao; const t = setTimeout(() => toast(m), 1200); return () => clearTimeout(t); } }, []);
   // Pré-monta as outras abas nos momentos ociosos logo após abrir: a 1ª visita fica tão rápida quanto as seguintes.
   useEffect(() => {
     if (!onboarded) return;

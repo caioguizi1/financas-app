@@ -1,3 +1,4 @@
+import { brl } from './lib/money';
 import { create } from 'zustand';
 import type { Simulacao } from './lib/simulador';
 import type { ReactNode } from 'react';
@@ -24,7 +25,35 @@ function migrar(d: Data): Data {
     const c = d.cartoes.find((x) => l.desc === `Fatura ${x.nome} (já gasto)`);
     return c ? { ...l, cartaoId: c.id, meio: 'credito' as const, data: diaDoCiclo(c, l.data), ico: '💳' } : l;
   });
-  return faturaDoPulo(marcarImportados(historicoImportacoes(corrigirCategorias({ ...d, lancamentos }))));
+  return tipicoAVista(faturaDoPulo(marcarImportados(historicoImportacoes(corrigirCategorias({ ...d, lancamentos })))));
+}
+
+/** Aviso de uma migração, mostrado uma vez quando o app abre. */
+export let avisoMigracao: string | null = null;
+
+/**
+ * Uma vez (v2.64): o gasto típico passou a ser só o à vista. Se o típico de um cartão veio da caixinha da
+ * importação (era o total daquela fatura, com as parcelas), vira o à vista dela — calculado pelas compras
+ * que a importação criou. Um típico digitado à mão continua como era (modo "total").
+ */
+export function tipicoAVista(d: Data): Data {
+  const ID = 'tipico-avista';
+  if (d.migracoes?.includes(ID)) return d;
+  const avisos: string[] = [];
+  const cartoes = d.cartoes.map((c) => {
+    if (!c.estimativa || c.estimativaModo) return c;
+    const imp = [...(d.importacoes ?? [])].filter((x) => x.cartaoId === c.id && x.tipo === 'fatura' && Math.round(x.total / 1000) * 1000 === c.estimativa)
+      .sort((a, b) => b.quando - a.quando)[0];
+    if (!imp) return { ...c, estimativaModo: 'total' as const };
+    const ids = new Set(imp.ids);
+    const avista = d.lancamentos.filter((l) => ids.has(l.id) && l.tipo === 'saida' && (l.parcelas ?? 1) <= 1 && l.cat !== 'fatura').reduce((a, l) => a + l.valor, 0);
+    const novo = Math.round(avista / 1000) * 1000;
+    avisos.push(`Gasto típico do ${c.nome}: agora ${brl(novo)} à vista (era ${brl(c.estimativa)}, o total da fatura com parcelas)`);
+    const { estimativa: _e, ...sem } = c;
+    return novo > 0 ? { ...sem, estimativa: novo } : sem;
+  });
+  if (avisos.length) avisoMigracao = avisos.join(' · ');
+  return { ...d, cartoes, migracoes: [...(d.migracoes ?? []), ID] };
 }
 
 /**

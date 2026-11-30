@@ -2,7 +2,7 @@ import { AnimatePresence, m } from 'motion/react';
 import { useMemo, useState } from 'react';
 import { CAT_IN, CAT_OUT, catE, catN } from '../lib/categories';
 import { dm, mesCurto, today } from '../lib/dates';
-import { analisar, comDatasDoPDF, encaixar, lerArquivo, marcarAdiados, paraLancamentos, preparar, type Item, type MetaFatura, type TipoImport } from '../lib/importar';
+import { analisar, aplicarFimParcelas, comDatasDoPDF, conferirParcelas, type EscolhaParcela, encaixar, lerArquivo, marcarAdiados, paraLancamentos, preparar, type Item, type MetaFatura, type TipoImport } from '../lib/importar';
 import { cicloDoVenc } from '../lib/engine';
 import type { Cartao, Data } from '../lib/types';
 import { registrar } from '../lib/importacoes';
@@ -32,7 +32,9 @@ export function ImportarSheet({ cartaoId }: { cartaoId?: string }) {
   const [itens, setItens] = useState<Item[] | null>(null);
   const [erro, setErro] = useState('');
   const [lendo, setLendo] = useState(false);
-  const [usarTipico, setUsarTipico] = useState(true);
+  // v2.64: o típico agora é o à vista e não vem marcado (um mês fora do normal não vira a previsão)
+  const [usarTipico, setUsarTipico] = useState(false);
+  const [escolhas, setEscolhas] = useState<Record<string, EscolhaParcela>>({});
   const [meta, setMeta] = useState<MetaFatura>({});
   const [nomeArquivo, setNomeArquivo] = useState<string>();
   const [ajustarDias, setAjustarDias] = useState(false);
@@ -73,6 +75,9 @@ export function ImportarSheet({ cartaoId }: { cartaoId?: string }) {
   };
 
   const a = useMemo(() => (itens ? analisar(itens, today(), cartao, meta) : null), [itens, cartao, meta]);
+  // v2.64: conferência das parcelas que o app esperava nesta fatura
+  const confParc = useMemo(() => (itens && tipo === 'fatura' && cartao && meta.vencimento ? conferirParcelas(getData(), cartao, meta.vencimento, itens) : null), [itens, tipo, cartao, meta.vencimento]);
+  const escolhaDe = (p: { lanc: { id: string }; sugestao?: EscolhaParcela }) => escolhas[p.lanc.id] ?? p.sugestao;
   const incluidos = itens?.filter((i) => i.incluir) ?? [];
 
   // dias de fechamento/vencimento que a fatura informa (quando diferem do cadastro)
@@ -115,6 +120,7 @@ export function ImportarSheet({ cartaoId }: { cartaoId?: string }) {
   const importar = () => {
     if (!itens) return;
     if (!plano) return;
+    const escolhasFinais = (confParc?.naoVieram ?? []).map((p) => ({ id: p.lanc.id, i: p.i, escolha: escolhaDe(p) ?? 'depois' as EscolhaParcela }));
     const before = getData();
     const novos = plano.novos;
     mutate((d) => {
@@ -122,29 +128,39 @@ export function ImportarSheet({ cartaoId }: { cartaoId?: string }) {
       for (const l of novos) if (l.desc) mem = aprender(mem, l.desc, l.tipo, l.cat, l.ico);
       const nd: Data = {
         ...d,
-        lancamentos: marcarAdiados(plano.lancamentos, itens, meta.vencimento),
+        lancamentos: aplicarFimParcelas(marcarAdiados(plano.lancamentos, itens, meta.vencimento), escolhasFinais, meta.vencimento ?? today()),
         aprendido: mem,
-        cartoes: cartaoFinal ? d.cartoes.map((c) => (c.id === cartaoFinal.id ? { ...cartaoFinal, estimativa: c.estimativa ?? (usarTipico && a ? a.tipicoSugerido : undefined) } : c)) : d.cartoes,
+        cartoes: cartaoFinal ? d.cartoes.map((c) => {
+          if (c.id !== cartaoFinal.id) return c;
+          if (usarTipico && a && a.tipicoSugerido > 0) { const { estimativaModo: _m, ...sem } = cartaoFinal; return { ...sem, estimativa: a.tipicoSugerido }; }
+          return { ...cartaoFinal, estimativa: c.estimativa, ...(c.estimativaModo ? { estimativaModo: c.estimativaModo } : {}) };
+        }) : d.cartoes,
       };
       // marcados como mensalidade: viram fixo a partir do mês seguinte ao desta cobrança (que entra agora como lançamento)
       for (const k of virarFixo) {
         const l = novos.filter((x) => x.tipo === 'saida' && normalizar(x.desc) === k).sort((a, b) => (a.data < b.data ? 1 : -1))[0];
         if (l && mensais.has(k)) nd.recorrentes = [...nd.recorrentes, fixoDoLancamento(l, today(), uid())];
       }
-      if (!novos.length) return nd; // só recuperou a marca de adiadas: não é uma importação nova
+      if (!novos.length && !confParc?.vieram.length && !confParc?.naoVieram.length) return nd; // só recuperou a marca de adiadas: não é uma importação nova
       // histórico: qual fatura foi enviada pra qual cartão, e se bateu com o banco
       const conf = a?.conferencia;
       return registrar(nd, {
         tipo, cartaoId: cartaoFinal?.id, venc: meta.vencimento, fechamento: meta.fechamento, arquivo: nomeArquivo,
         total: a?.total ?? 0, totalBanco: conf?.banco, conferida: conf ? Math.abs(conf.lido - conf.banco) <= 100 : undefined,
         ids: novos.map((l) => l.id),
+        ...(confParc && (confParc.vieram.length || confParc.naoVieram.length) ? { parcelas: {
+          vieram: confParc.vieram.length,
+          naoVieram: confParc.naoVieram.map((p) => ({ id: p.lanc.id, desc: p.lanc.desc, i: p.i, n: p.n, valor: p.valor, escolha: escolhaDe(p) ?? 'depois' })),
+        } } : {}),
       });
     });
     closeSheet();
     const adiadas = recuperaveis ? ` · ${recuperaveis} ${recuperaveis === 1 ? 'compra marcada' : 'compras marcadas'} como pulada${recuperaveis === 1 ? '' : 's'}` : '';
     const nFixos = [...virarFixo].filter((k) => mensais.has(k)).length;
     const fixosTxt = nFixos ? ` · ${nFixos} ${nFixos === 1 ? 'virou fixo' : 'viraram fixos'}` : '';
-    toast(novos.length ? `${novos.length} lançamentos importados${adiadas}${fixosTxt}` : `${recuperaveis} ${recuperaveis === 1 ? 'compra marcada' : 'compras marcadas'} como pulada${recuperaveis === 1 ? '' : 's'}`, () => restore(before));
+    const nFim = escolhasFinais.filter((e) => e.escolha !== 'depois').length;
+    const fimTxt = nFim ? ` · ${nFim} ${nFim === 1 ? 'parcelado encerrado' : 'parcelados encerrados'}` : '';
+    toast(novos.length || nFim ? `${novos.length} lançamentos importados${adiadas}${fixosTxt}${fimTxt}` : `${recuperaveis} ${recuperaveis === 1 ? 'compra marcada' : 'compras marcadas'} como pulada${recuperaveis === 1 ? '' : 's'}`, () => restore(before));
   };
 
   const alternar = (id: string) => setItens((xs) => xs!.map((i) => (i.id === id ? { ...i, incluir: !i.incluir } : i)));
@@ -246,14 +262,51 @@ export function ImportarSheet({ cartaoId }: { cartaoId?: string }) {
               </>
             )}
             {a.assinaturas.length > 0 && <div className="dim hint"><Ico n="assinatura" size={16} />Assinaturas nesta fatura: {a.assinaturas.map((i) => i.desc).join(', ')}. Vale cadastrar como fixo no cartão.</div>}
-            {cartao && (cartao.estimativa
-              ? <div className="dim hint">Gasto típico do {cartao.nome}: {brl(cartao.estimativa)} (esta fatura: {brl(a.total)}). Ajuste em Editar cartão se mudou.</div>
-              : <label className="imp-opt"><input type="checkbox" checked={usarTipico} onChange={(e) => setUsarTipico(e.target.checked)} />
-                <span>Usar <b>{brl(a.tipicoSugerido)}</b> como gasto típico do {cartao.nome} (prevê as próximas faturas)</span></label>
+            {cartao && (cartao.estimativa && !cartao.estimativaModo
+              ? <div className="dim hint">Gasto típico à vista do {cartao.nome}: {brl(cartao.estimativa)} (esta fatura: {brl(a.avistaTipico)} à vista). Ajuste em Editar cartão se mudou.</div>
+              : a.tipicoSugerido > 0 && <div className="tip-box">
+                <label className="imp-opt"><input type="checkbox" checked={usarTipico} onChange={(e) => setUsarTipico(e.target.checked)} />
+                  <span>{cartao.estimativaModo === 'total'
+                    ? <>Trocar o gasto típico do {cartao.nome} ({brl(cartao.estimativa!)}, total com parcelas) por <b>{brl(a.tipicoSugerido)}</b> à vista</>
+                    : <>Usar <b>{brl(a.tipicoSugerido)}</b> como gasto típico <b>à vista</b> do {cartao.nome}</>}</span></label>
+                <div className="dim hint tip-s">Esta fatura: {brl(a.total - a.avistaTipico)} em parcelas e fixos + {brl(a.avistaTipico)} à vista. As parcelas já entram sozinhas; o típico prevê só as compras à vista. Mês fora do normal? Deixe desmarcado.</div>
+              </div>
             )}
           </div>
         )}
 
+        {confParc && (confParc.vieram.length > 0 || confParc.naoVieram.length > 0 || confParc.creditos.length > 0) && (
+          <div className="cp">
+            <div className="cp-h"><Ico n="parcelas" size={18} /><b>Conferência das parcelas</b></div>
+            {confParc.vieram.length > 0 && <div className="cp-ok"><span className="cp-i ok">✓</span>{confParc.vieram.length} {confParc.vieram.length === 1 ? 'parcela veio' : 'parcelas vieram'} como o app esperava</div>}
+            {confParc.naoVieram.length > 0 && <>
+              <div className="cp-warn"><span className="cp-i warn">!</span>{confParc.naoVieram.length} {confParc.naoVieram.length === 1 ? 'parcela que o app esperava não veio' : 'parcelas que o app esperava não vieram'}</div>
+              {confParc.naoVieram.map((p) => {
+                const esc = escolhaDe(p);
+                return (
+                  <div key={p.lanc.id} className="cp-row">
+                    <div className="cp-row-t"><span>{nomeExib(p.lanc.desc) || catN(p.lanc.cat)} <span className="cp-tag">{p.i}/{p.n}</span></span><b className="num">{brl(-p.valor)}</b></div>
+                    <div className="cp-chips" role="radiogroup" aria-label={`O que houve com ${p.lanc.desc}`}>
+                      {([['antecipada', 'Antecipei/quitei'], ['cancelada', 'Foi cancelada'], ['depois', 'Vem depois']] as const).map(([k, r]) => (
+                        <Chip key={k} on={esc === k} onClick={() => setEscolhas((s) => ({ ...s, [p.lanc.id]: k }))}>{r}</Chip>
+                      ))}
+                    </div>
+                    <div className="dim hint cp-nota">{esc === 'antecipada' ? `As ${p.faltam} parcelas que faltavam (${brl(p.restante)}) saem das próximas faturas.${p.sugestao && !escolhas[p.lanc.id] ? ' Escolhido porque um crédito desta fatura bate com esse valor.' : ''}`
+                      : esc === 'cancelada' ? `As ${p.faltam} parcelas que faltavam saem das próximas faturas; as já pagas ficam no histórico.`
+                      : esc === 'depois' ? 'Continua prevista: o app espera de novo na próxima fatura.' : 'Sem escolha, continua prevista.'}</div>
+                  </div>
+                );
+              })}
+            </>}
+            {confParc.creditos.length > 0 && <>
+              <div className="cp-sub">Créditos nesta fatura</div>
+              {confParc.creditos.map((i) => {
+                const ant = /antecip|adiant/i.test(i.desc);
+                return <div key={i.id} className="cp-cred"><span>{nomeExib(i.desc)}<span className={`cp-tag ${ant ? 'ant' : ''}`}>{ant ? 'antecipação' : 'estorno'}</span></span><b className="num pos">{brl(-i.valor, true)}</b></div>;
+              })}
+            </>}
+          </div>
+        )}
         <div className="lab">{itens.length} itens · {incluidos.length} serão lançados</div>
         <div className="list">
           {itens.map((i) => (

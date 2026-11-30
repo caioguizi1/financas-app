@@ -32,7 +32,7 @@ function itensDoMes(D: Data, mk: string, hoje: ISODate, ateDia = 31): ItemGasto[
     const base = Math.floor(l.valor / n), resto = l.valor - base * n;
     const pd = parse(l.data);
     const c = cartao(l.cartaoId);
-    for (let i = 0; i < n; i++) {
+    for (let i = 0; i < Math.min(n, l.fimParcelas?.ate ?? n); i++) {
       const d = dateOf(pd.getFullYear(), pd.getMonth() + i + (c ? 0 : l.adiar ?? 0), pd.getDate());
       if (monthKey(d) !== mk || !dentro(d)) continue;
       out.push({ ref: l.id, desc: l.desc, valor: base + (i === 0 ? resto : 0), data: d, cat: l.cat, ico: l.ico, onde: ondeDe(l.cartaoId, l.meio), ...(n > 1 ? { parcela: { i: i + 1, n } } : {}) });

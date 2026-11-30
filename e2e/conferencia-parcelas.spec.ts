@@ -1,0 +1,90 @@
+import { expect, test } from '@playwright/test';
+import { realista } from './dados';
+import { aba, abrir, dados, evidencia } from './util';
+
+/**
+ * v2.64 — importar a fatura confere as parcelas que o app esperava: as que vieram (✓), as que não vieram
+ * (antecipei/quitei · foi cancelada · vem depois) e os créditos. O gasto típico sugere só o à vista e vem
+ * desmarcado. Em Ajustes, "Faturas importadas" junta todos os cartões. PDF fictício (texto).
+ */
+const dadosComParcelas = () => {
+  const D = realista();
+  D.lancamentos = D.lancamentos.filter((l) => !(l.cartaoId === 'laranja' && (l.parcelas ?? 1) > 1));
+  D.lancamentos.push(
+    { id: 'mov', tipo: 'saida', valor: 100000, cat: 'casa', data: '2026-10-10', desc: 'Loja de Móveis', cartaoId: 'laranja', meio: 'credito', parcelas: 5, fatura: '2026-11-07', importado: true, criado: 1 },
+    { id: 'cur', tipo: 'saida', valor: 48000, cat: 'educacao', data: '2026-10-12', desc: 'Curso Online', cartaoId: 'laranja', meio: 'credito', parcelas: 4, fatura: '2026-11-07', importado: true, criado: 2 },
+    { id: 'cel', tipo: 'saida', valor: 250000, cat: 'compras', data: '2026-09-15', desc: 'Celular', cartaoId: 'laranja', meio: 'credito', parcelas: 10, fatura: '2026-10-07', importado: true, criado: 3 },
+  );
+  delete D.cartoes.find((c) => c.id === 'laranja')!.estimativa;
+  return D;
+};
+
+test.describe('Conferência das parcelas na importação', () => {
+  test('mostra o que veio e o que não veio; "antecipei" encerra o parcelado; aparece em Faturas importadas', { tag: '@safari' }, async ({ page }, info) => {
+    const erros = await abrir(page, dadosComParcelas());
+    await page.clock.setFixedTime(new Date('2026-11-30T14:00:00-03:00'));
+    await aba(page, 'Ajustes');
+    await page.getByText(/Importar fatura/).first().click(); await page.waitForTimeout(500);
+    const sheet = page.locator('.sheet');
+    await sheet.locator('.chip', { hasText: 'Cartão Laranja' }).click();
+    const fc = page.waitForEvent('filechooser');
+    await sheet.getByRole('button', { name: /arquivo|Escolher/i }).first().click();
+    await (await fc).setFiles('e2e/fixtures/fatura-ficticia-laranja-dez.txt');
+    await page.waitForTimeout(1200);
+    const cp = sheet.locator('.cp');
+    await expect(cp).toContainText('2 parcelas vieram como o app esperava');
+    await expect(cp).toContainText('1 parcela que o app esperava não veio');
+    await expect(cp.locator('.cp-row')).toContainText('Celular');
+    await expect(cp.locator('.cp-row .chip.on')).toHaveText('Antecipei/quitei'); // o crédito de R$ 2.000 bate com as 8 que faltavam
+    await expect(cp).toContainText('As 8 parcelas que faltavam (R$ 2.000,00) saem das próximas faturas');
+    await expect(cp).toContainText('antecipação');
+    await expect(cp).toContainText('estorno');
+    // gasto típico: só o à vista, desmarcado
+    const tip = sheet.locator('.tip-box');
+    await expect(tip.locator('input[type=checkbox]')).not.toBeChecked();
+    await expect(tip).toContainText('como gasto típico à vista');
+    await cp.scrollIntoViewIfNeeded();
+    await evidencia(page, info, 'conferência das parcelas');
+    await sheet.getByRole('button', { name: /Importar \d+ lan/ }).click();
+    await page.waitForTimeout(900);
+    const d = await dados(page);
+    expect(d.lancamentos.find((l) => l.id === 'cel')!.fimParcelas).toEqual({ ate: 2, motivo: 'antecipada', venc: '2026-12-07' });
+    expect(d.lancamentos.find((l) => l.id === 'mov')!.fimParcelas).toBeUndefined();
+    expect(d.cartoes.find((c) => c.id === 'laranja')!.estimativa).toBeUndefined(); // caixinha desmarcada
+    const imp = d.importacoes!.find((x) => x.venc === '2026-12-07')!;
+    expect(imp.parcelas).toMatchObject({ vieram: 2, naoVieram: [{ id: 'cel', i: 3, n: 10, escolha: 'antecipada' }] });
+    // Ajustes › Faturas importadas
+    await page.locator('.sheet').count().then(async (n) => { if (n) await page.keyboard.press('Escape'); });
+    await page.waitForTimeout(400);
+    await page.getByRole('button', { name: /Faturas importadas/ }).click(); await page.waitForTimeout(700);
+    await expect(sheet.locator('.cob-d[aria-label="Cartão Laranja, dez/26: importada"]')).toHaveText('✓');
+    await expect(sheet.locator('.imp-todas').first()).toContainText('Fatura de dez/26');
+    await expect(sheet.locator('.imp-todas').first()).toContainText('2 parcelas conferidas · 1 antecipada');
+    await evidencia(page, info, 'faturas importadas');
+    expect(erros).toEqual([]);
+  });
+
+  test('escolher "vem depois" mantém o parcelado; marcar o típico grava o à vista', async ({ page }) => {
+    const erros = await abrir(page, dadosComParcelas());
+    await page.clock.setFixedTime(new Date('2026-11-30T14:00:00-03:00'));
+    await aba(page, 'Ajustes');
+    await page.getByText(/Importar fatura/).first().click(); await page.waitForTimeout(500);
+    const sheet = page.locator('.sheet');
+    await sheet.locator('.chip', { hasText: 'Cartão Laranja' }).click();
+    const fc = page.waitForEvent('filechooser');
+    await sheet.getByRole('button', { name: /arquivo|Escolher/i }).first().click();
+    await (await fc).setFiles('e2e/fixtures/fatura-ficticia-laranja-dez.txt');
+    await page.waitForTimeout(1200);
+    await sheet.locator('.cp-row .chip', { hasText: 'Vem depois' }).click();
+    await expect(sheet.locator('.cp-row')).toContainText('Continua prevista');
+    await sheet.locator('.tip-box input[type=checkbox]').check();
+    await sheet.getByRole('button', { name: /Importar \d+ lan/ }).click();
+    await page.waitForTimeout(900);
+    const d = await dados(page);
+    expect(d.lancamentos.find((l) => l.id === 'cel')!.fimParcelas).toBeUndefined();
+    const c = d.cartoes.find((x) => x.id === 'laranja')!;
+    expect(c.estimativa).toBe(45_000); // 182,30 + 150 + 24,20 + 49,90 + 41,80 = 448,20 → 450
+    expect(c.estimativaModo).toBeUndefined();
+    expect(erros).toEqual([]);
+  });
+});

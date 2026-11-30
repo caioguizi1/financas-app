@@ -1201,3 +1201,37 @@ html { touch-action: manipulation }
 .aj-sw > div { flex: 1; min-width: 0 }
 .aj-sw-t { font-weight: 600; font-size: 15px }
 .aj-sw-s { color: var(--mut); font-size: 13px; margin-top: 2px; line-height: 1.35 }
+
+/* v2.64 · conferência das parcelas + gasto típico à vista */
+.cp { background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 12px 14px; margin: 12px 0 }
+.cp-h { display: flex; align-items: center; gap: 8px; font-size: 14.5px; margin-bottom: 8px }
+.cp-h svg { color: var(--acc-hi) }
+.cp-ok, .cp-warn { display: flex; align-items: center; gap: 8px; font-size: 14px; padding: 4px 0 }
+.cp-i { display: inline-grid; place-items: center; width: 20px; height: 20px; border-radius: 50%; font: 700 12px/1 inherit; flex: none }
+.cp-i.ok { background: color-mix(in srgb, var(--in) 20%, transparent); color: var(--in) }
+.cp-i.warn { background: color-mix(in srgb, var(--warn) 22%, transparent); color: var(--warn) }
+.cp-row { border-top: 1px solid var(--line); padding: 10px 0 4px; margin-top: 6px }
+.cp-row-t { display: flex; justify-content: space-between; gap: 8px; font-size: 14.5px }
+.cp-tag { display: inline-block; margin-left: 6px; padding: 2px 7px; border-radius: 8px; background: var(--card2); color: var(--mut); font-size: 12px; font-weight: 600 }
+.cp-tag.ant { color: var(--acc-hi) }
+.cp-chips { margin-top: 8px; display: flex; flex-wrap: wrap; gap: 6px }
+.cp-chips .chip { padding: 8px 12px; font-size: 13.5px; background: var(--card2); border: 1px solid var(--line) }
+.cp-chips .chip.on { background: color-mix(in srgb, var(--acc) 22%, transparent); border-color: var(--acc-hi); color: var(--text) }
+.cp-nota { margin-top: 6px }
+.cp-sub { color: var(--mut); font-size: 13px; margin: 12px 0 4px; padding-top: 10px; border-top: 1px solid var(--line) }
+.cp-cred { display: flex; justify-content: space-between; gap: 8px; font-size: 14px; padding: 4px 0 }
+.cp-cred b { white-space: nowrap }
+.tip-box { margin-top: 4px }
+.tip-s { margin: 4px 0 0 30px }
+/* v2.64 · faturas importadas (todos os cartões) */
+.cob { background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 12px 12px 10px; margin-bottom: 14px }
+.cob-r { display: grid; grid-template-columns: 2.2fr repeat(6, 1fr); align-items: center; gap: 4px; padding: 5px 0 }
+.cob-h span { color: var(--mut); font-size: 12px; text-align: center }
+.cob-c { display: flex; align-items: center; gap: 6px; font-size: 13.5px; font-weight: 600; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis }
+.cob-d { display: grid; place-items: center; height: 28px; border-radius: 9px; font: 700 13px/1 inherit }
+.cob-d.ok { background: color-mix(in srgb, var(--in) 18%, transparent); color: var(--in) }
+.cob-d.warn { background: color-mix(in srgb, var(--warn) 22%, transparent); color: var(--warn) }
+.cob-d.nao { background: var(--card2); color: var(--dim) }
+.cob-d.fut { background: transparent; border: 1px dashed var(--line) }
+.cob .hint { margin-top: 6px }
+.imp-parc { color: var(--acc-hi) }

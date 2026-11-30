@@ -17,6 +17,7 @@ import { ImportarSheet } from './Importar';
 import { CartaoMini } from '../ui/Ico';
 import { CatGlyph } from '../ui/CatIco';
 import { nomeExib } from '../ui/nome';
+import { resumoParcelas } from '../lib/importacoes';
 import { FaturaPassadaSheet } from './FaturaPassada';
 import { useAosPoucos } from '../ui/useAosPoucos';
 
@@ -141,6 +142,7 @@ export function FaturasSheet({ cartaoId }: { cartaoId: string }) {
                     {!x.inferida && ` · enviada em ${new Date(x.quando).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' })}`}
                   </div>
                   {vals(x).creditos > 0 && <div className="s imp-reg-det">Compras {brl(vals(x).compras)} · créditos −{brl(vals(x).creditos)}</div>}
+                  {x.parcelas && <div className="s imp-parc">{resumoParcelas(x)}</div>}
                   {x.venc && <div className="s imp-reg-ver">Ver compras ›</div>}
                 </button>
                 <button className="imp-reg-x" aria-label="Desfazer importação"

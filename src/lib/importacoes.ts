@@ -28,7 +28,13 @@ export function remover(d: Data, id: string): Data {
     const { datas: _x, ...sem } = c;
     return Object.keys(datas).length ? { ...sem, datas } : sem;
   });
-  return { ...d, cartoes, lancamentos: d.lancamentos.filter((l) => !ids.has(l.id)), importacoes: d.importacoes!.filter((x) => x.id !== id) };
+  // v2.64: parcelas encerradas (antecipada/cancelada) nesta importação voltam a valer
+  const lancamentos = d.lancamentos.filter((l) => !ids.has(l.id)).map((l) => {
+    if (!l.fimParcelas || l.fimParcelas.venc !== r.venc || l.cartaoId !== r.cartaoId) return l;
+    const { fimParcelas: _f, ...sem } = l;
+    return sem;
+  });
+  return { ...d, cartoes, lancamentos, importacoes: d.importacoes!.filter((x) => x.id !== id) };
 }
 
 /** Importações de um cartão, da fatura mais recente pra mais antiga. */
@@ -70,3 +76,14 @@ export function valores(d: Data, r: Importacao) {
   for (const l of d.lancamentos) if (ids.has(l.id)) { const v = naFatura(l); if (v > 0) compras += v; else creditos -= v; }
   return { compras, creditos, liquido: compras - creditos };
 }
+
+/** v2.64 · "3 parcelas conferidas · 1 antecipada" — o que a conferência das parcelas decidiu nesta importação. */
+export function resumoParcelas(x: Importacao): string {
+  const p = x.parcelas;
+  if (!p) return '';
+  const fim = p.naoVieram.filter((n) => n.escolha !== 'depois');
+  const ant = fim.filter((n) => n.escolha === 'antecipada').length, can = fim.length - ant;
+  const espera = p.naoVieram.length - fim.length;
+  return [p.vieram ? `${p.vieram} ${p.vieram === 1 ? 'parcela conferida' : 'parcelas conferidas'}` : '', ant ? `${ant} antecipada${ant > 1 ? 's' : ''}` : '', can ? `${can} cancelada${can > 1 ? 's' : ''}` : '', espera ? `${espera} não veio${espera > 1 ? 'ram' : ''}` : ''].filter(Boolean).join(' · ');
+}
+
