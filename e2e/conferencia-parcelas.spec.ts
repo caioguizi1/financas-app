@@ -87,4 +87,37 @@ test.describe('Conferência das parcelas na importação', () => {
     expect(c.estimativaModo).toBeUndefined();
     expect(erros).toEqual([]);
   });
+
+  test('v2.64.1: reimportar a mesma fatura (nada novo) salva a conferência e não duplica nada', async ({ page }) => {
+    const erros = await abrir(page, dadosComParcelas());
+    await page.clock.setFixedTime(new Date('2026-11-30T14:00:00-03:00'));
+    const importarPDF = async () => {
+      await aba(page, 'Ajustes');
+      await page.getByText(/Importar fatura/).first().click(); await page.waitForTimeout(500);
+      const sheet = page.locator('.sheet');
+      await sheet.locator('.chip', { hasText: 'Cartão Laranja' }).click();
+      const fc = page.waitForEvent('filechooser');
+      await sheet.getByRole('button', { name: /arquivo|Escolher/i }).first().click();
+      await (await fc).setFiles('e2e/fixtures/fatura-ficticia-laranja-dez.txt');
+      await page.waitForTimeout(1200);
+      return sheet;
+    };
+    // 1ª vez: importa, mas diz que o Celular "vem depois"
+    let sheet = await importarPDF();
+    await sheet.locator('.cp-row .chip', { hasText: 'Vem depois' }).click();
+    await sheet.getByRole('button', { name: /Importar \d+ lan/ }).click(); await page.waitForTimeout(900);
+    const n1 = (await dados(page)).lancamentos.length;
+    // 2ª vez (mesmo PDF): nada novo — o botão vira "Salvar conferência" e grava a antecipação
+    sheet = await importarPDF();
+    const salvar = sheet.getByRole('button', { name: 'Salvar conferência' });
+    await expect(salvar).toBeEnabled();
+    await expect(sheet.locator('.cp-row .chip.on')).toHaveText('Antecipei/quitei');
+    await salvar.click(); await page.waitForTimeout(900);
+    await expect(page.locator('.toast')).toContainText('Conferência salva · 1 parcelado encerrado');
+    const d = await dados(page);
+    expect(d.lancamentos.length).toBe(n1); // nada duplicou
+    expect(d.lancamentos.find((l) => l.id === 'cel')!.fimParcelas).toMatchObject({ ate: 2, motivo: 'antecipada' });
+    expect(d.importacoes!.filter((x) => x.cartaoId === 'laranja' && x.venc === '2026-12-07')).toHaveLength(1);
+    expect(erros).toEqual([]);
+  });
 });

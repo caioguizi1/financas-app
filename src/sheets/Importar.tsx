@@ -78,6 +78,7 @@ export function ImportarSheet({ cartaoId }: { cartaoId?: string }) {
   // v2.64: conferência das parcelas que o app esperava nesta fatura
   const confParc = useMemo(() => (itens && tipo === 'fatura' && cartao && meta.vencimento ? conferirParcelas(getData(), cartao, meta.vencimento, itens) : null), [itens, tipo, cartao, meta.vencimento]);
   const escolhaDe = (p: { lanc: { id: string }; sugestao?: EscolhaParcela }) => escolhas[p.lanc.id] ?? p.sugestao;
+  const temConferencia = !!confParc && (confParc.vieram.length > 0 || confParc.naoVieram.length > 0);
   const incluidos = itens?.filter((i) => i.incluir) ?? [];
 
   // dias de fechamento/vencimento que a fatura informa (quando diferem do cadastro)
@@ -160,7 +161,7 @@ export function ImportarSheet({ cartaoId }: { cartaoId?: string }) {
     const fixosTxt = nFixos ? ` · ${nFixos} ${nFixos === 1 ? 'virou fixo' : 'viraram fixos'}` : '';
     const nFim = escolhasFinais.filter((e) => e.escolha !== 'depois').length;
     const fimTxt = nFim ? ` · ${nFim} ${nFim === 1 ? 'parcelado encerrado' : 'parcelados encerrados'}` : '';
-    toast(novos.length || nFim ? `${novos.length} lançamentos importados${adiadas}${fixosTxt}${fimTxt}` : `${recuperaveis} ${recuperaveis === 1 ? 'compra marcada' : 'compras marcadas'} como pulada${recuperaveis === 1 ? '' : 's'}`, () => restore(before));
+    toast(!novos.length && !recuperaveis && temConferencia ? `Conferência salva${fimTxt}` : novos.length || nFim ? `${novos.length} lançamentos importados${adiadas}${fixosTxt}${fimTxt}` : `${recuperaveis} ${recuperaveis === 1 ? 'compra marcada' : 'compras marcadas'} como pulada${recuperaveis === 1 ? '' : 's'}`, () => restore(before));
   };
 
   const alternar = (id: string) => setItens((xs) => xs!.map((i) => (i.id === id ? { ...i, incluir: !i.incluir } : i)));
@@ -339,8 +340,9 @@ export function ImportarSheet({ cartaoId }: { cartaoId?: string }) {
         </div>
       </div>
       <div className="sl-foot">
-        <Button disabled={!incluidos.length && !recuperaveis} onClick={importar}>
-          {incluidos.length ? `Importar ${incluidos.length} lançamentos` : `Marcar ${recuperaveis} ${recuperaveis === 1 ? 'compra pulada' : 'compras puladas'}`}
+        {/* v2.64.1: reimportar só pra conferir as parcelas (nada novo) também salva */}
+        <Button disabled={!incluidos.length && !recuperaveis && !temConferencia} onClick={importar}>
+          {incluidos.length ? `Importar ${incluidos.length} lançamentos` : recuperaveis ? `Marcar ${recuperaveis} ${recuperaveis === 1 ? 'compra pulada' : 'compras puladas'}` : 'Salvar conferência'}
         </Button>
       </div>
     </div>
