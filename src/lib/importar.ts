@@ -227,7 +227,7 @@ export interface Item extends Linha { id: string; cat: string; ico: string; incl
 
 const PAGAMENTO = /pagamento (de )?fatura|pagamento recebido|pagamento via|pagamento em conta|pgto fatura|pag fatura|pagto fatura|pagamento efetuado|credito de pagamento|pagamento debito automatico/;
 
-export function preparar(D: Data, linhas: Linha[], tipo: TipoImport, cartao?: Cartao): Item[] {
+export function preparar(D: Data, linhas: Linha[], tipo: TipoImport, cartao?: Cartao, venc?: ISODate): Item[] {
   // fatura: o sinal predominante é o de compra (alguns bancos exportam compras negativas)
   const sinal = tipo === 'fatura' && linhas.filter((l) => l.valor < 0).length > linhas.length / 2 ? -1 : 1;
   const mk = monthKey(linhas[0]?.data ?? dateOf(2000, 0, 1));
@@ -249,9 +249,17 @@ export function preparar(D: Data, linhas: Linha[], tipo: TipoImport, cartao?: Ca
       const nl = normalizar(l.desc);
       const dias = (x: Lancamento) => Math.abs(parse(x.data).getTime() - parse(l.data).getTime()) / 86400000;
       const nomeParecido = (x: Lancamento) => { const a = normalizar(x.desc); return a === nl || a.replace(/\s/g, '') === nl.replace(/\s/g, '') || (a.split(' ')[0].length >= 4 && (nl.startsWith(a.split(' ')[0]) || nl.replace(/\s/g, '').startsWith(a.replace(/\s/g, '').slice(0, 6)))); };
-      const cand = D.lancamentos.filter((x) => x.cartaoId === cartao.id && x.parcelas === l.parcela!.n && Math.abs(Math.round(x.valor / x.parcelas!) - Math.abs(l.valor)) <= 2 * x.parcelas!
+      // v2.64.3: com o vencimento da fatura, sabe qual parcela (i/n) cada compra do app tem NESTA fatura. A linha
+      // "2/3" casa primeiro com a compra cuja 2ª parcela cai aqui — e aceita mais diferença de valor (o banco põe
+      // os centavos que sobram na 1ª parcela: 137,34 + 134,66 + 134,66). Antes casava pelo valor e podia pegar a 3/3
+      // de outra compra igual, e a certa ficava "não veio".
+      const iAqui = (x: Lancamento) => (venc ? eventosEntre({ ...D, recorrentes: [], lancamentos: [x] }, addDays(venc, -45), addDays(venc, 45)).find((e) => e.venc === venc)?.parcela?.i : undefined);
+      const dif = (x: Lancamento) => Math.abs(Math.round(x.valor / x.parcelas!) - Math.abs(l.valor));
+      const cand = D.lancamentos.filter((x) => x.cartaoId === cartao.id && x.parcelas === l.parcela!.n
+        && (dif(x) <= 2 * x.parcelas! || (iAqui(x) === l.parcela!.i && dif(x) <= Math.max(500, Math.round(Math.abs(l.valor) * 0.03))))
         && (x.data === l.data || nomeParecido(x) || dias(x) <= 5));
-      const nota = (x: Lancamento) => (usados.has(x.id) ? 100 : 0) + (x.data === l.data ? 0 : 4) + (normalizar(x.desc) === nl ? 0 : 2) + (x.importado ? 0 : 1);
+      const idx = new Map(cand.map((x) => [x.id, iAqui(x)]));
+      const nota = (x: Lancamento) => (usados.has(x.id) ? 100 : 0) + (venc && idx.get(x.id) !== l.parcela!.i ? 20 : 0) + (x.data === l.data ? 0 : 4) + (normalizar(x.desc) === nl ? 0 : 2) + (x.importado ? 0 : 1);
       const mesma = cand.sort((a, b) => nota(a) - nota(b))[0];
       if (mesma) { usados.add(mesma.id); return { ...it, incluir: false, motivo: 'parcela', jaLancado: mesma.id }; }
     }

@@ -146,3 +146,22 @@ describe('v2.64.2 · compra lançada à mão + importada (a "Love Suites")', () 
     expect([p.lanc.id, p.temLinha, p.gemea]).toEqual(['man', false, undefined]);
   });
 });
+
+describe('v2.64.3 · casar pela parcela (i/n) desta fatura', () => {
+  const it3: Cartao = { id: 'it', nome: 'Itaú', fechamento: 30, vencimento: 7 };
+  const L3 = (id: string, data: string, valor: number, fatura: string): Lancamento => ({ id, tipo: 'saida', valor, cat: 'lazer', data, desc: 'LOVE SUITES', cartaoId: 'it', meio: 'credito', parcelas: 3, fatura, importado: true, criado: 1 });
+  // compra de set (3x 134,66) + uma cópia dela; compra de out (1ª parcela 137,34, as outras 134,66 — o app supôs 3x 137,34)
+  const D3: Data = { v: 1, onboarded: true, perfil: { nome: '' }, saldo: { valor: 0, data: '2026-11-30', ts: 1 }, recorrentes: [], cartoes: [it3], uso: {},
+    lancamentos: [L3('out', '2026-10-28', 41202, '2026-11-07'), L3('set', '2026-09-20', 40398, '2026-10-07'), L3('copia', '2026-09-20', 40398, '2026-10-07')] };
+  const PDF3 = 'Vencimento: 07/12/2026 | Fechamento: 30/11/2026\n20/09 LOVE SUITES 03/03 134,66\n28/10 LOVE SUITES 02/03 134,66';
+  it('a 2/3 casa com a compra cuja 2ª parcela cai nesta fatura (mesmo com R$ 2,68 de diferença); a cópia é acusada', () => {
+    const its = preparar(D3, lerTextoPDF(PDF3, '2026-11-30', true), 'fatura', it3, '2026-12-07');
+    expect(its.map((i) => `${i.parcela!.i}/3→${i.jaLancado}`)).toEqual(['3/3→set', '2/3→out']);
+    const c = conferirParcelas(D3, it3, '2026-12-07', its);
+    expect(c.naoVieram.map((p) => [p.lanc.id, p.gemea?.id, p.sugestao])).toEqual([['copia', 'set', 'duplicada']]);
+  });
+  it('sem o vencimento (como era antes): a 2/3 pegava a cópia da 3/3 e a compra certa ficava "não veio"', () => {
+    const its = preparar(D3, lerTextoPDF(PDF3, '2026-11-30', true), 'fatura', it3);
+    expect(its.map((i) => i.jaLancado)).toEqual(['set', 'copia']);
+  });
+});

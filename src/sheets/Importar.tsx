@@ -25,6 +25,12 @@ const MOTIVO: Record<string, string> = { duplicado: 'já lançado', parcela: 'pa
 const fmt = (iso: string) => `${dm(iso)}/${iso.slice(2, 4)}`;
 
 /** Importar fatura do cartão ou extrato (opcional). */
+/** Os dados com as datas reais desta fatura (do PDF) no cartão — pra comparar parcelas pelo vencimento certo. */
+function comDatasDaFatura(D: Data, c: Cartao | undefined, meta: MetaFatura): Data {
+  if (!c || !meta.vencimento) return D;
+  return { ...D, cartoes: D.cartoes.map((x) => (x.id === c.id ? comDatasDoPDF(x, meta.vencimento, meta.fechamento) : x)) };
+}
+
 export function ImportarSheet({ cartaoId }: { cartaoId?: string }) {
   const D = getData();
   const [tipo, setTipo] = useState<TipoImport>(cartaoId || D.cartoes.length ? 'fatura' : 'extrato');
@@ -66,7 +72,7 @@ export function ImportarSheet({ cartaoId }: { cartaoId?: string }) {
         }
         setMeta(lido.meta);
         setNomeArquivo(f.name);
-        setItens(preparar(getData(), lido.linhas, tipo, alvo));
+        setItens(preparar(comDatasDaFatura(getData(), alvo, lido.meta), lido.linhas, tipo, alvo && tipo === 'fatura' ? comDatasDoPDF(alvo, lido.meta.vencimento, lido.meta.fechamento) : alvo, tipo === 'fatura' ? lido.meta.vencimento : undefined));
       } catch {
         setErro('Não consegui ler esse arquivo. Tente exportar em CSV ou OFX pelo app do banco — ou continue lançando à mão, que funciona igual.');
       } finally { setLendo(false); }
@@ -76,7 +82,8 @@ export function ImportarSheet({ cartaoId }: { cartaoId?: string }) {
 
   const a = useMemo(() => (itens ? analisar(itens, today(), cartao, meta) : null), [itens, cartao, meta]);
   // v2.64: conferência das parcelas que o app esperava nesta fatura
-  const confParc = useMemo(() => (itens && tipo === 'fatura' && cartao && meta.vencimento ? conferirParcelas(getData(), cartao, meta.vencimento, itens) : null), [itens, tipo, cartao, meta.vencimento]);
+  const confParc = useMemo(() => (itens && tipo === 'fatura' && cartao && meta.vencimento
+    ? conferirParcelas(comDatasDaFatura(getData(), cartao, meta), comDatasDoPDF(cartao, meta.vencimento, meta.fechamento), meta.vencimento, itens) : null), [itens, tipo, cartao, meta]);
   const escolhaDe = (p: { lanc: { id: string }; sugestao?: EscolhaParcela }) => escolhas[p.lanc.id] ?? p.sugestao;
   const temConferencia = !!confParc && (confParc.vieram.length > 0 || confParc.naoVieram.length > 0);
   const incluidos = itens?.filter((i) => i.incluir) ?? [];

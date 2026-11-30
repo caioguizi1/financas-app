@@ -154,4 +154,29 @@ test.describe('Conferência das parcelas na importação', () => {
     expect(d.importacoes!.find((x) => x.venc === '2026-12-07')!.removidos!.map((l) => l.id)).toEqual(['man']);
     expect(erros).toEqual([]);
   });
+
+  test('v2.64.3: duas compras da mesma loja + uma cópia — casa pela parcela (2/3, 3/3) e acusa só a cópia', async ({ page }) => {
+    const D = dadosComParcelas();
+    const C = (id: string, data: string, valor: number, fatura: string) => ({ id, tipo: 'saida' as const, valor, cat: 'lazer', data, desc: 'CINEMA CENTRAL', cartaoId: 'laranja', meio: 'credito' as const, parcelas: 3, fatura, importado: true, criado: 6 });
+    D.lancamentos.push(C('out', '2026-10-28', 41202, '2026-11-07'), C('set', '2026-09-20', 40398, '2026-10-07'), C('copia', '2026-09-20', 40398, '2026-10-07'));
+    const erros = await abrir(page, D);
+    await page.clock.setFixedTime(new Date('2026-11-30T14:00:00-03:00'));
+    await aba(page, 'Ajustes');
+    await page.getByText(/Importar fatura/).first().click(); await page.waitForTimeout(500);
+    const sheet = page.locator('.sheet');
+    await sheet.locator('.chip', { hasText: 'Cartão Laranja' }).click();
+    const fc = page.waitForEvent('filechooser');
+    await sheet.getByRole('button', { name: /arquivo|Escolher/i }).first().click();
+    await (await fc).setFiles('e2e/fixtures/fatura-ficticia-laranja-parcela.txt');
+    await page.waitForTimeout(1200);
+    const rows = sheet.locator('.cp-row', { hasText: 'Cinema Central' });
+    await expect(rows).toHaveCount(1); // só a cópia; as duas compras de verdade vieram
+    await expect(rows.locator('.cp-dup')).toContainText('mesma compra registrada 2×');
+    await expect(rows.locator('.chip.on')).toHaveText('É repetida, apagar');
+    for (const r of await sheet.locator('.cp-row').filter({ hasNotText: 'Cinema Central' }).all()) await r.locator('.chip', { hasText: 'Vem depois' }).click();
+    await sheet.getByRole('button', { name: /Importar \d+ lan|Salvar conferência/ }).click(); await page.waitForTimeout(900);
+    const ids = (await dados(page)).lancamentos.map((l) => l.id);
+    expect(ids).toContain('out'); expect(ids).toContain('set'); expect(ids).not.toContain('copia');
+    expect(erros).toEqual([]);
+  });
 });
