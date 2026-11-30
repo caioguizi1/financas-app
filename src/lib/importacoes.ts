@@ -12,6 +12,7 @@ export function registrar(d: Data, r: Omit<Importacao, 'id' | 'quando'>): Data {
   const resto = (d.importacoes ?? []).filter((x) => !(x.tipo === nova.tipo && x.cartaoId === nova.cartaoId && x.venc && x.venc === nova.venc));
   const anterior = (d.importacoes ?? []).find((x) => !resto.includes(x));
   if (anterior) nova.ids = [...new Set([...anterior.ids, ...nova.ids])];
+  if (anterior?.removidos?.length) nova.removidos = [...anterior.removidos, ...(nova.removidos ?? [])];
   return { ...d, importacoes: [...resto, nova] };
 }
 
@@ -29,7 +30,9 @@ export function remover(d: Data, id: string): Data {
     return Object.keys(datas).length ? { ...sem, datas } : sem;
   });
   // v2.64: parcelas encerradas (antecipada/cancelada) nesta importação voltam a valer
-  const lancamentos = d.lancamentos.filter((l) => !ids.has(l.id)).map((l) => {
+  const existe = new Set(d.lancamentos.map((l) => l.id));
+  const voltam = (r.removidos ?? []).filter((l) => !existe.has(l.id)); // repetidas apagadas nesta importação voltam
+  const lancamentos = [...d.lancamentos.filter((l) => !ids.has(l.id)), ...voltam].map((l) => {
     if (!l.fimParcelas || l.fimParcelas.venc !== r.venc || l.cartaoId !== r.cartaoId) return l;
     const { fimParcelas: _f, ...sem } = l;
     return sem;
@@ -82,8 +85,8 @@ export function resumoParcelas(x: Importacao): string {
   const p = x.parcelas;
   if (!p) return '';
   const fim = p.naoVieram.filter((n) => n.escolha !== 'depois');
-  const ant = fim.filter((n) => n.escolha === 'antecipada').length, can = fim.length - ant;
+  const ant = fim.filter((n) => n.escolha === 'antecipada').length, dup = fim.filter((n) => n.escolha === 'duplicada').length, can = fim.length - ant - dup;
   const espera = p.naoVieram.length - fim.length;
-  return [p.vieram ? `${p.vieram} ${p.vieram === 1 ? 'parcela conferida' : 'parcelas conferidas'}` : '', ant ? `${ant} antecipada${ant > 1 ? 's' : ''}` : '', can ? `${can} cancelada${can > 1 ? 's' : ''}` : '', espera ? `${espera} não veio${espera > 1 ? 'ram' : ''}` : ''].filter(Boolean).join(' · ');
+  return [p.vieram ? `${p.vieram} ${p.vieram === 1 ? 'parcela conferida' : 'parcelas conferidas'}` : '', ant ? `${ant} antecipada${ant > 1 ? 's' : ''}` : '', can ? `${can} cancelada${can > 1 ? 's' : ''}` : '', dup ? `${dup} repetida${dup > 1 ? 's' : ''} apagada${dup > 1 ? 's' : ''}` : '', espera ? `${espera} não veio${espera > 1 ? 'ram' : ''}` : ''].filter(Boolean).join(' · ');
 }
 

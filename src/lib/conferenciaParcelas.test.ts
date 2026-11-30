@@ -101,3 +101,48 @@ describe('migração do típico antigo (uma vez)', () => {
     expect(m.cartoes[0]).toMatchObject({ estimativa: 70_000, estimativaModo: 'total' });
   });
 });
+
+describe('v2.64.2 · compra lançada à mão + importada (a "Love Suites")', () => {
+  const it2: Cartao = { id: 'it', nome: 'Itaú', fechamento: 30, vencimento: 7 };
+  const manual: Lancamento = { id: 'man', tipo: 'saida', valor: 40400, cat: 'lazer', data: '2026-09-25', desc: 'Love Suites', cartaoId: 'it', meio: 'credito', parcelas: 3, criado: 1 };
+  const Dm = (ls: Lancamento[]): Data => ({ v: 1, onboarded: true, perfil: { nome: '' }, saldo: { valor: 0, data: '2026-11-30', ts: 1 }, recorrentes: [], cartoes: [it2], uso: {}, lancamentos: ls });
+  const PDF2 = 'Vencimento: 07/12/2026 | Fechamento: 30/11/2026\n19/09 LOVESUITES MOTEL 03/03 134,66\n05/11 MERCADO 50,00';
+  const linhas = () => lerTextoPDF(PDF2, '2026-11-30', true);
+
+  it('agora a linha do PDF reconhece a compra lançada à mão (outro nome, outra data, centavos de diferença) — não cria uma 2ª', () => {
+    const its = preparar(Dm([manual]), linhas(), 'fatura', it2);
+    const love = its.find((i) => /LOVE/.test(i.desc))!;
+    expect([love.incluir, love.motivo, love.jaLancado]).toEqual([false, 'parcela', 'man']);
+    expect(conferirParcelas(Dm([manual]), it2, '2026-12-07', its).naoVieram).toEqual([]);
+  });
+  it('quem já tem as duas no app: a conferência acusa "mesma compra 2×" e sugere apagar a repetida', () => {
+    const importada: Lancamento = { id: 'imp', tipo: 'saida', valor: 40398, cat: 'lazer', data: '2026-09-19', desc: 'LOVESUITES MOTEL', cartaoId: 'it', meio: 'credito', parcelas: 3, fatura: '2026-10-07', importado: true, criado: 2 };
+    const D2 = Dm([manual, importada]);
+    const its = preparar(D2, linhas(), 'fatura', it2);
+    expect(its.find((i) => /LOVE/.test(i.desc))!.jaLancado).toBe('imp'); // casa com a de mesma data e nome
+    const c = conferirParcelas(D2, it2, '2026-12-07', its);
+    expect(c.naoVieram.map((p) => [p.lanc.id, p.i, p.n, p.gemea?.id, p.sugestao, p.temLinha])).toEqual([['man', 3, 3, 'imp', 'duplicada', true]]);
+    const depois = aplicarFimParcelas(D2.lancamentos, [{ id: 'man', i: 3, escolha: 'duplicada' }], '2026-12-07');
+    expect(depois.map((l) => l.id)).toEqual(['imp']);
+    expect(eventosEntre({ ...D2, lancamentos: depois }, '2026-12-01', '2026-12-31').filter((e) => e.venc === '2026-12-07').map((e) => e.desc)).toEqual(['LOVESUITES MOTEL 3/3']);
+    // desfazer a importação traz a repetida de volta
+    const d1 = registrar({ ...D2, lancamentos: depois }, { tipo: 'fatura', cartaoId: 'it', venc: '2026-12-07', total: 18466, ids: [], removidos: [manual],
+      parcelas: { vieram: 1, naoVieram: [{ id: 'man', desc: 'Love Suites', i: 3, n: 3, valor: 13466, escolha: 'duplicada' }] } });
+    expect(resumoParcelas(d1.importacoes![0])).toBe('1 parcela conferida · 1 repetida apagada');
+    expect(remover(d1, d1.importacoes![0].id).lancamentos.map((l) => l.id).sort()).toEqual(['imp', 'man']);
+  });
+  it('duas compras de verdade iguais (mesma loja, valor e parcelas): cada linha casa com uma — nenhuma "não veio"', () => {
+    const a: Lancamento = { id: 'a', tipo: 'saida', valor: 30000, cat: 'compras', data: '2026-10-03', desc: 'LOJA X', cartaoId: 'it', meio: 'credito', parcelas: 3, fatura: '2026-11-07', importado: true, criado: 1 };
+    const b: Lancamento = { ...a, id: 'b', data: '2026-10-20' };
+    const PDF3 = 'Vencimento: 07/12/2026 | Fechamento: 30/11/2026\n03/10 LOJA X 02/03 100,00\n20/10 LOJA X 02/03 100,00';
+    const Db = Dm([a, b]);
+    const its = preparar(Db, lerTextoPDF(PDF3, '2026-11-30', true), 'fatura', it2);
+    expect(its.map((i) => i.jaLancado)).toEqual(['a', 'b']);
+    expect(conferirParcelas(Db, it2, '2026-12-07', its).naoVieram).toEqual([]);
+  });
+  it('linha que o app não leu: diz que não achou nenhuma linha com aquele valor', () => {
+    const its = preparar(Dm([manual]), lerTextoPDF('Vencimento: 07/12/2026 | Fechamento: 30/11/2026\n05/11 MERCADO 50,00', '2026-11-30', true), 'fatura', it2);
+    const p = conferirParcelas(Dm([manual]), it2, '2026-12-07', its).naoVieram[0];
+    expect([p.lanc.id, p.temLinha, p.gemea]).toEqual(['man', false, undefined]);
+  });
+});

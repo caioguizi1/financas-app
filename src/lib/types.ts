@@ -186,5 +186,7 @@ export interface Importacao {
   /** Reconstruída a partir dos lançamentos (importação feita antes do histórico existir). */
   inferida?: boolean;
   /** v2.64 · Conferência das parcelas: quantas vieram como esperado e o que se decidiu sobre as que não vieram. */
-  parcelas?: { vieram: number; naoVieram: { id: string; desc: string; i: number; n: number; valor: number; escolha: 'antecipada' | 'cancelada' | 'depois' }[] };
+  parcelas?: { vieram: number; naoVieram: { id: string; desc: string; i: number; n: number; valor: number; escolha: 'antecipada' | 'cancelada' | 'depois' | 'duplicada' }[] };
+  /** v2.64.2 · Compras repetidas apagadas nesta importação (cópia, pra desfazer). */
+  removidos?: Lancamento[];
 }

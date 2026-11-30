@@ -36,7 +36,7 @@ test.describe('Conferência das parcelas na importação', () => {
     await expect(cp).toContainText('1 parcela que o app esperava não veio');
     await expect(cp.locator('.cp-row')).toContainText('Celular');
     await expect(cp.locator('.cp-row .chip.on')).toHaveText('Antecipei/quitei'); // o crédito de R$ 2.000 bate com as 8 que faltavam
-    await expect(cp).toContainText('As 8 parcelas que faltavam (R$ 2.000,00) saem das próximas faturas');
+    await expect(cp).toContainText('A partir desta fatura, as 8 parcelas que faltavam (R$ 2.000,00) saem do app');
     await expect(cp).toContainText('antecipação');
     await expect(cp).toContainText('estorno');
     // gasto típico: só o à vista, desmarcado
@@ -118,6 +118,40 @@ test.describe('Conferência das parcelas na importação', () => {
     expect(d.lancamentos.length).toBe(n1); // nada duplicou
     expect(d.lancamentos.find((l) => l.id === 'cel')!.fimParcelas).toMatchObject({ ate: 2, motivo: 'antecipada' });
     expect(d.importacoes!.filter((x) => x.cartaoId === 'laranja' && x.venc === '2026-12-07')).toHaveLength(1);
+    expect(erros).toEqual([]);
+  });
+
+  test('v2.64.2: a mesma compra 2× no app (à mão + importada) — acusa a repetida e apaga ao salvar', { tag: '@safari' }, async ({ page }, info) => {
+    const D = dadosComParcelas();
+    D.lancamentos.push(
+      { id: 'man', tipo: 'saida', valor: 40400, cat: 'lazer', data: '2026-09-25', desc: 'Cinema Central', cartaoId: 'laranja', meio: 'credito', parcelas: 3, criado: 4 },
+      { id: 'imp', tipo: 'saida', valor: 40398, cat: 'lazer', data: '2026-09-19', desc: 'CINEMACENTRAL SHOP', cartaoId: 'laranja', meio: 'credito', parcelas: 3, fatura: '2026-10-07', importado: true, criado: 5 },
+    );
+    const erros = await abrir(page, D);
+    await page.clock.setFixedTime(new Date('2026-11-30T14:00:00-03:00'));
+    await aba(page, 'Ajustes');
+    await page.getByText(/Importar fatura/).first().click(); await page.waitForTimeout(500);
+    const sheet = page.locator('.sheet');
+    await sheet.locator('.chip', { hasText: 'Cartão Laranja' }).click();
+    const fc = page.waitForEvent('filechooser');
+    await sheet.getByRole('button', { name: /arquivo|Escolher/i }).first().click();
+    await (await fc).setFiles('e2e/fixtures/fatura-ficticia-laranja-repetida.txt');
+    await page.waitForTimeout(1200);
+    const row = sheet.locator('.cp-row', { hasText: 'Cinema Central' });
+    await expect(row.locator('.cp-dup')).toContainText('mesma compra registrada 2×');
+    await expect(row.locator('.cp-dup')).toContainText('lançada à mão');
+    await expect(row.locator('.chip.on')).toHaveText('É repetida, apagar');
+    await expect(row).toContainText('A repetida sai do app (as 3 parcelas dela');
+    await row.scrollIntoViewIfNeeded();
+    await evidencia(page, info, 'compra repetida');
+    // as outras (Celular etc.) — "vem depois" pra não mexer
+    for (const r of await sheet.locator('.cp-row').filter({ hasNotText: 'Cinema Central' }).all()) await r.locator('.chip', { hasText: 'Vem depois' }).click();
+    await sheet.getByRole('button', { name: /Importar \d+ lan|Salvar conferência/ }).click(); await page.waitForTimeout(900);
+    await expect(page.locator('.toast')).toContainText('1 compra repetida apagada');
+    const d = await dados(page);
+    expect(d.lancamentos.some((l) => l.id === 'man')).toBe(false);
+    expect(d.lancamentos.some((l) => l.id === 'imp')).toBe(true);
+    expect(d.importacoes!.find((x) => x.venc === '2026-12-07')!.removidos!.map((l) => l.id)).toEqual(['man']);
     expect(erros).toEqual([]);
   });
 });

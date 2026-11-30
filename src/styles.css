@@ -1235,3 +1235,4 @@ html { touch-action: manipulation }
 .cob-d.fut { background: transparent; border: 1px dashed var(--line) }
 .cob .hint { margin-top: 6px }
 .imp-parc { color: var(--acc-hi) }
+.cp-dup { margin-top: 8px; font-size: 13.5px; line-height: 1.4; color: var(--text); background: color-mix(in srgb, var(--warn) 12%, transparent); border: 1px solid color-mix(in srgb, var(--warn) 30%, transparent); border-radius: 12px; padding: 9px 11px }

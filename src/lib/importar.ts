@@ -231,6 +231,7 @@ export function preparar(D: Data, linhas: Linha[], tipo: TipoImport, cartao?: Ca
   // fatura: o sinal predominante é o de compra (alguns bancos exportam compras negativas)
   const sinal = tipo === 'fatura' && linhas.filter((l) => l.valor < 0).length > linhas.length / 2 ? -1 : 1;
   const mk = monthKey(linhas[0]?.data ?? dateOf(2000, 0, 1));
+  const usados = new Set<string>(); // v2.64.2: cada compra do app casa com uma linha só do PDF
   return linhas.map((l0) => {
     const l = { ...l0, valor: l0.valor * sinal };
     const ehSaida = l.valor > 0;
@@ -241,9 +242,18 @@ export function preparar(D: Data, linhas: Linha[], tipo: TipoImport, cartao?: Ca
     const n = normalizar(l.desc);
     if (PAGAMENTO.test(n)) return { ...it, cat: 'fatura', ico: '💳', incluir: false, motivo: 'pagamento' };
     // parcela de uma compra já importada antes (fatura do mês passado traz a mesma compra como 2/10, 3/10…)
+    // v2.64.2: casa também a compra lançada à mão com outro nome/data (mesmo nº de parcelas e valor da parcela,
+    // até 5 dias de diferença ou o mesmo começo de nome) — antes ela virava uma 2ª compra igual. Entre várias,
+    // fica a de mesma data e mesmo nome, e uma compra do app não é usada por duas linhas.
     if (l.parcela && cartao) {
-      const mesma = D.lancamentos.find((x) => x.cartaoId === cartao.id && x.parcelas === l.parcela!.n && Math.abs(Math.round(x.valor / x.parcelas!) - Math.abs(l.valor)) <= 2 * x.parcelas! && (x.data === l.data || normalizar(x.desc) === normalizar(l.desc)));
-      if (mesma) return { ...it, incluir: false, motivo: 'parcela', jaLancado: mesma.id };
+      const nl = normalizar(l.desc);
+      const dias = (x: Lancamento) => Math.abs(parse(x.data).getTime() - parse(l.data).getTime()) / 86400000;
+      const nomeParecido = (x: Lancamento) => { const a = normalizar(x.desc); return a === nl || a.replace(/\s/g, '') === nl.replace(/\s/g, '') || (a.split(' ')[0].length >= 4 && (nl.startsWith(a.split(' ')[0]) || nl.replace(/\s/g, '').startsWith(a.replace(/\s/g, '').slice(0, 6)))); };
+      const cand = D.lancamentos.filter((x) => x.cartaoId === cartao.id && x.parcelas === l.parcela!.n && Math.abs(Math.round(x.valor / x.parcelas!) - Math.abs(l.valor)) <= 2 * x.parcelas!
+        && (x.data === l.data || nomeParecido(x) || dias(x) <= 5));
+      const nota = (x: Lancamento) => (usados.has(x.id) ? 100 : 0) + (x.data === l.data ? 0 : 4) + (normalizar(x.desc) === nl ? 0 : 2) + (x.importado ? 0 : 1);
+      const mesma = cand.sort((a, b) => nota(a) - nota(b))[0];
+      if (mesma) { usados.add(mesma.id); return { ...it, incluir: false, motivo: 'parcela', jaLancado: mesma.id }; }
     }
     // duplicado: mesmo valor, ±3 dias, mesmo meio
     const dup = D.lancamentos.find((x) => {
@@ -251,7 +261,7 @@ export function preparar(D: Data, linhas: Linha[], tipo: TipoImport, cartao?: Ca
       if (x.tipo !== (ehSaida ? 'saida' : 'entrada')) return false; // crédito só bate com crédito; compra com compra
       const v = x.parcelas && x.parcelas > 1 ? Math.round(x.valor / x.parcelas) : x.valor;
       const dd = Math.abs(parse(x.data).getTime() - parse(l.data).getTime()) / 86400000;
-      return (v === Math.abs(l.valor) || x.valor === Math.abs(l.valor)) && dd <= 3 && x.cat !== 'fatura';
+      return (Math.abs(v - Math.abs(l.valor)) <= (x.parcelas ?? 1) || x.valor === Math.abs(l.valor)) && dd <= 3 && x.cat !== 'fatura';
     });
     if (dup) return { ...it, incluir: false, motivo: 'duplicado', jaLancado: dup.id };
     if (tipo === 'fatura' && !ehSaida) return { ...it, motivo: 'entrada' }; // estorno: entra como crédito na fatura
@@ -408,8 +418,14 @@ export function marcarAdiados(lancamentos: Lancamento[], itens: Item[], venc?: I
 }
 
 // ---------------- conferência das parcelas (v2.64) ----------------
-export type EscolhaParcela = 'antecipada' | 'cancelada' | 'depois';
-export interface ParcelaFaltando { lanc: Lancamento; i: number; n: number; valor: number; faltam: number; restante: number; sugestao?: EscolhaParcela }
+export type EscolhaParcela = 'antecipada' | 'cancelada' | 'depois' | 'duplicada';
+export interface ParcelaFaltando {
+  lanc: Lancamento; i: number; n: number; valor: number; faltam: number; restante: number; sugestao?: EscolhaParcela;
+  /** v2.64.2: a mesma compra está 2× no app — esta é a repetida; `gemea` veio nesta fatura. */
+  gemea?: Lancamento;
+  /** Há alguma linha do PDF com esse valor? (se não, o app não leu essa linha) */
+  temLinha: boolean;
+}
 export interface ConferenciaParcelas { vieram: Evento[]; naoVieram: ParcelaFaltando[]; creditos: Item[] }
 
 /**
@@ -424,23 +440,34 @@ export function conferirParcelas(D: Data, cartao: Cartao, venc: ISODate, itens: 
     .filter((e) => e.cartaoId === cartao.id && e.venc === venc && e.lanc && e.parcela && lanc.has(e.ref));
   const creditos = itens.filter((i) => i.valor < 0 && i.motivo !== 'pagamento');
   const vieram = esperadas.filter((e) => vieramIds.has(e.ref));
-  const naoVieram = esperadas.filter((e) => !vieramIds.has(e.ref)).map((e) => {
+  const naoVieram = esperadas.filter((e) => !vieramIds.has(e.ref)).map((e): ParcelaFaltando => {
     const l = lanc.get(e.ref)!;
     const faltam = e.parcela!.n - e.parcela!.i + 1;
     const valor = -e.valor;
     const restante = valor * faltam;
-    const bate = creditos.some((c) => Math.abs(-c.valor - restante) <= 100 * faltam || (/antecip|adiant/i.test(c.desc) && normalizar(c.desc).includes(normalizar(l.desc).split(' ')[0])));
-    return { lanc: l, i: e.parcela!.i, n: e.parcela!.n, valor, faltam, restante, ...(bate ? { sugestao: 'antecipada' as const } : {}) };
+    const perto = (v: number) => Math.abs(v - valor) <= Math.max(2 * e.parcela!.n, Math.round(valor * 0.01));
+    // a mesma compra 2× no app: outra compra do cartão, mesma parcela (i/n) e valor, que veio nesta fatura
+    const gem = vieram.find((v) => v.ref !== e.ref && v.parcela!.n === e.parcela!.n && v.parcela!.i === e.parcela!.i && perto(-v.valor));
+    const temLinha = itens.some((i) => i.valor > 0 && perto(i.valor));
+    if (gem) return { lanc: l, i: e.parcela!.i, n: e.parcela!.n, valor, faltam, restante, gemea: lanc.get(gem.ref), temLinha, sugestao: 'duplicada' };
+    const nome = normalizar(l.desc).split(' ')[0];
+    const bate = creditos.some((c) => Math.abs(-c.valor - restante) <= 100 * faltam || (!!nome && /antecip|adiant/i.test(c.desc) && normalizar(c.desc).includes(nome)));
+    return { lanc: l, i: e.parcela!.i, n: e.parcela!.n, valor, faltam, restante, temLinha, ...(bate ? { sugestao: 'antecipada' as const } : {}) };
   });
   return { vieram, naoVieram, creditos };
 }
 
-/** Aplica o que se decidiu: antecipada/cancelada → só as parcelas antes desta fatura acontecem. */
+/**
+ * Aplica o que se decidiu: antecipada/cancelada → só as parcelas antes desta fatura acontecem;
+ * duplicada → a compra repetida sai do app (a importação guarda uma cópia, pra desfazer).
+ */
 export function aplicarFimParcelas(lancamentos: Lancamento[], escolhas: { id: string; i: number; escolha: EscolhaParcela }[], venc: ISODate): Lancamento[] {
   const fim = new Map(escolhas.filter((e) => e.escolha !== 'depois').map((e) => [e.id, e]));
   if (!fim.size) return lancamentos;
-  return lancamentos.map((l) => {
+  return lancamentos.flatMap((l) => {
     const e = fim.get(l.id);
-    return e ? { ...l, fimParcelas: { ate: e.i - 1, motivo: e.escolha as 'antecipada' | 'cancelada', venc } } : l;
+    if (!e) return [l];
+    if (e.escolha === 'duplicada') return [];
+    return [{ ...l, fimParcelas: { ate: e.i - 1, motivo: e.escolha as 'antecipada' | 'cancelada', venc } }];
   });
 }

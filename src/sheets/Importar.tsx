@@ -149,6 +149,7 @@ export function ImportarSheet({ cartaoId }: { cartaoId?: string }) {
         tipo, cartaoId: cartaoFinal?.id, venc: meta.vencimento, fechamento: meta.fechamento, arquivo: nomeArquivo,
         total: a?.total ?? 0, totalBanco: conf?.banco, conferida: conf ? Math.abs(conf.lido - conf.banco) <= 100 : undefined,
         ids: novos.map((l) => l.id),
+        ...(escolhasFinais.some((e) => e.escolha === 'duplicada') ? { removidos: getData().lancamentos.filter((l) => escolhasFinais.some((e) => e.escolha === 'duplicada' && e.id === l.id)) } : {}),
         ...(confParc && (confParc.vieram.length || confParc.naoVieram.length) ? { parcelas: {
           vieram: confParc.vieram.length,
           naoVieram: confParc.naoVieram.map((p) => ({ id: p.lanc.id, desc: p.lanc.desc, i: p.i, n: p.n, valor: p.valor, escolha: escolhaDe(p) ?? 'depois' })),
@@ -160,7 +161,8 @@ export function ImportarSheet({ cartaoId }: { cartaoId?: string }) {
     const nFixos = [...virarFixo].filter((k) => mensais.has(k)).length;
     const fixosTxt = nFixos ? ` · ${nFixos} ${nFixos === 1 ? 'virou fixo' : 'viraram fixos'}` : '';
     const nFim = escolhasFinais.filter((e) => e.escolha !== 'depois').length;
-    const fimTxt = nFim ? ` · ${nFim} ${nFim === 1 ? 'parcelado encerrado' : 'parcelados encerrados'}` : '';
+    const nDup = escolhasFinais.filter((e) => e.escolha === 'duplicada').length;
+    const fimTxt = (nFim - nDup ? ` · ${nFim - nDup} ${nFim - nDup === 1 ? 'parcelado encerrado' : 'parcelados encerrados'}` : '') + (nDup ? ` · ${nDup} ${nDup === 1 ? 'compra repetida apagada' : 'compras repetidas apagadas'}` : '');
     toast(!novos.length && !recuperaveis && temConferencia ? `Conferência salva${fimTxt}` : novos.length || nFim ? `${novos.length} lançamentos importados${adiadas}${fixosTxt}${fimTxt}` : `${recuperaveis} ${recuperaveis === 1 ? 'compra marcada' : 'compras marcadas'} como pulada${recuperaveis === 1 ? '' : 's'}`, () => restore(before));
   };
 
@@ -287,14 +289,18 @@ export function ImportarSheet({ cartaoId }: { cartaoId?: string }) {
                 return (
                   <div key={p.lanc.id} className="cp-row">
                     <div className="cp-row-t"><span>{nomeExib(p.lanc.desc) || catN(p.lanc.cat)} <span className="cp-tag">{p.i}/{p.n}</span></span><b className="num">{brl(-p.valor)}</b></div>
+                    {p.gemea
+                      ? <div className="cp-dup">Parece a <b>mesma compra registrada 2×</b>: “{nomeExib(p.gemea.desc) || catN(p.gemea.cat)}” ({dm(p.gemea.data)}{p.gemea.importado ? ', importada' : ''}) veio nesta fatura como {p.i}/{p.n} de {brl(p.valor)}. Esta aqui ({dm(p.lanc.data)}{p.lanc.importado ? ', importada' : ', lançada à mão'}) é a repetida.</div>
+                      : <div className="dim hint cp-nota">{p.temLinha ? 'Há uma linha com esse valor no PDF, mas ligada a outra compra.' : `Não achei nenhuma linha de ${brl(p.valor)} no PDF.`}</div>}
                     <div className="cp-chips" role="radiogroup" aria-label={`O que houve com ${p.lanc.desc}`}>
-                      {([['antecipada', 'Antecipei/quitei'], ['cancelada', 'Foi cancelada'], ['depois', 'Vem depois']] as const).map(([k, r]) => (
+                      {(p.gemea ? [['duplicada', 'É repetida, apagar'], ['depois', 'São compras diferentes']] as const : [['antecipada', 'Antecipei/quitei'], ['cancelada', 'Foi cancelada'], ['depois', 'Vem depois']] as const).map(([k, r]) => (
                         <Chip key={k} on={esc === k} onClick={() => setEscolhas((s) => ({ ...s, [p.lanc.id]: k }))}>{r}</Chip>
                       ))}
                     </div>
-                    <div className="dim hint cp-nota">{esc === 'antecipada' ? `As ${p.faltam} parcelas que faltavam (${brl(p.restante)}) saem das próximas faturas.${p.sugestao && !escolhas[p.lanc.id] ? ' Escolhido porque um crédito desta fatura bate com esse valor.' : ''}`
-                      : esc === 'cancelada' ? `As ${p.faltam} parcelas que faltavam saem das próximas faturas; as já pagas ficam no histórico.`
-                      : esc === 'depois' ? 'Continua prevista: o app espera de novo na próxima fatura.' : 'Sem escolha, continua prevista.'}</div>
+                    <div className="dim hint cp-nota">{esc === 'duplicada' ? `A repetida sai do app (as ${p.n} parcelas dela, ${brl(p.valor * p.n)}). Fica só a que veio no PDF. Desfazer a importação traz de volta.`
+                      : esc === 'antecipada' ? `${p.faltam === 1 ? `A parcela ${p.i}/${p.n} (${brl(p.restante)}) sai do app.` : `A partir desta fatura, as ${p.faltam} parcelas que faltavam (${brl(p.restante)}) saem do app.`}${p.sugestao && !escolhas[p.lanc.id] ? ' Escolhido porque um crédito desta fatura bate com esse valor.' : ''}`
+                      : esc === 'cancelada' ? `${p.faltam === 1 ? `A parcela ${p.i}/${p.n} sai do app` : `A partir desta fatura, as ${p.faltam} parcelas que faltavam saem do app`}; as já pagas ficam no histórico.`
+                      : esc === 'depois' ? (p.gemea ? 'As duas continuam no app.' : 'Continua prevista: o app espera de novo na próxima fatura.') : 'Sem escolha, continua prevista.'}</div>
                   </div>
                 );
               })}
