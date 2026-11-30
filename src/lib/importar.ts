@@ -258,8 +258,11 @@ export function preparar(D: Data, linhas: Linha[], tipo: TipoImport, cartao?: Ca
       const cand = D.lancamentos.filter((x) => x.cartaoId === cartao.id && x.parcelas === l.parcela!.n
         && (dif(x) <= 2 * x.parcelas! || (iAqui(x) === l.parcela!.i && dif(x) <= Math.max(500, Math.round(Math.abs(l.valor) * 0.03))))
         && (x.data === l.data || nomeParecido(x) || dias(x) <= 5));
-      const idx = new Map(cand.map((x) => [x.id, iAqui(x)]));
-      const nota = (x: Lancamento) => (usados.has(x.id) ? 100 : 0) + (venc && idx.get(x.id) !== l.parcela!.i ? 20 : 0) + (x.data === l.data ? 0 : 4) + (normalizar(x.desc) === nl ? 0 : 2) + (x.importado ? 0 : 1);
+      const idx0 = new Map(cand.map((x) => [x.id, iAqui(x)]));
+      // parcela diferente (ex.: o app espera a 3/3 e a linha é 2/3) e datas longe: é outra compra, não casa
+      for (let k = cand.length - 1; k >= 0; k--) { const x = cand[k]; const ix = idx0.get(x.id); if (venc && ix !== undefined && ix !== l.parcela!.i && dias(x) > 5) cand.splice(k, 1); }
+      const idx = idx0;
+      const nota = (x: Lancamento) => (usados.has(x.id) ? 100 : 0) + (venc && idx.get(x.id) !== l.parcela!.i ? 20 : 0) + Math.min(8, dias(x)) + (normalizar(x.desc) === nl ? 0 : 2) + (x.importado ? 0 : 1);
       const mesma = cand.sort((a, b) => nota(a) - nota(b))[0];
       if (mesma) { usados.add(mesma.id); return { ...it, incluir: false, motivo: 'parcela', jaLancado: mesma.id }; }
     }
@@ -431,6 +434,8 @@ export interface ParcelaFaltando {
   lanc: Lancamento; i: number; n: number; valor: number; faltam: number; restante: number; sugestao?: EscolhaParcela;
   /** v2.64.2: a mesma compra está 2× no app — esta é a repetida; `gemea` veio nesta fatura. */
   gemea?: Lancamento;
+  /** A gêmea tem a mesma data (até 3 dias): quase certo que é cópia. Datas diferentes: pode ser outra compra no mesmo lugar. */
+  mesmaData?: boolean;
   /** Há alguma linha do PDF com esse valor? (se não, o app não leu essa linha) */
   temLinha: boolean;
 }
@@ -455,9 +460,14 @@ export function conferirParcelas(D: Data, cartao: Cartao, venc: ISODate, itens: 
     const restante = valor * faltam;
     const perto = (v: number) => Math.abs(v - valor) <= Math.max(2 * e.parcela!.n, Math.round(valor * 0.01));
     // a mesma compra 2× no app: outra compra do cartão, mesma parcela (i/n) e valor, que veio nesta fatura
-    const gem = vieram.find((v) => v.ref !== e.ref && v.parcela!.n === e.parcela!.n && v.parcela!.i === e.parcela!.i && perto(-v.valor));
+    // v2.64.4: a data da compra decide — cópia tem a mesma data (até 3 dias); duas compras no mesmo lugar, datas diferentes
+    const dd = (id: string) => Math.abs(parse(lanc.get(id)!.data).getTime() - parse(l.data).getTime()) / 86400000;
+    const gem = vieram.filter((v) => v.ref !== e.ref && v.parcela!.n === e.parcela!.n && v.parcela!.i === e.parcela!.i && perto(-v.valor)).sort((a, b) => dd(a.ref) - dd(b.ref))[0];
     const temLinha = itens.some((i) => i.valor > 0 && perto(i.valor));
-    if (gem) return { lanc: l, i: e.parcela!.i, n: e.parcela!.n, valor, faltam, restante, gemea: lanc.get(gem.ref), temLinha, sugestao: 'duplicada' };
+    if (gem) {
+      const mesmaData = dd(gem.ref) <= 3;
+      return { lanc: l, i: e.parcela!.i, n: e.parcela!.n, valor, faltam, restante, gemea: lanc.get(gem.ref), mesmaData, temLinha, ...(mesmaData ? { sugestao: 'duplicada' as const } : {}) };
+    }
     const nome = normalizar(l.desc).split(' ')[0];
     const bate = creditos.some((c) => Math.abs(-c.valor - restante) <= 100 * faltam || (!!nome && /antecip|adiant/i.test(c.desc) && normalizar(c.desc).includes(nome)));
     return { lanc: l, i: e.parcela!.i, n: e.parcela!.n, valor, faltam, restante, temLinha, ...(bate ? { sugestao: 'antecipada' as const } : {}) };

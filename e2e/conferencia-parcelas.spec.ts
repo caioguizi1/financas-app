@@ -124,7 +124,7 @@ test.describe('Conferência das parcelas na importação', () => {
   test('v2.64.2: a mesma compra 2× no app (à mão + importada) — acusa a repetida e apaga ao salvar', { tag: '@safari' }, async ({ page }, info) => {
     const D = dadosComParcelas();
     D.lancamentos.push(
-      { id: 'man', tipo: 'saida', valor: 40400, cat: 'lazer', data: '2026-09-25', desc: 'Cinema Central', cartaoId: 'laranja', meio: 'credito', parcelas: 3, criado: 4 },
+      { id: 'man', tipo: 'saida', valor: 40400, cat: 'lazer', data: '2026-09-19', desc: 'Cinema Central', cartaoId: 'laranja', meio: 'credito', parcelas: 3, criado: 4 },
       { id: 'imp', tipo: 'saida', valor: 40398, cat: 'lazer', data: '2026-09-19', desc: 'CINEMACENTRAL SHOP', cartaoId: 'laranja', meio: 'credito', parcelas: 3, fatura: '2026-10-07', importado: true, criado: 5 },
     );
     const erros = await abrir(page, D);
@@ -140,6 +140,7 @@ test.describe('Conferência das parcelas na importação', () => {
     const row = sheet.locator('.cp-row', { hasText: 'Cinema Central' });
     await expect(row.locator('.cp-dup')).toContainText('mesma compra registrada 2×');
     await expect(row.locator('.cp-dup')).toContainText('lançada à mão');
+    await expect(row.locator('.cp-dup')).toContainText('tem a mesma data');
     await expect(row.locator('.chip.on')).toHaveText('É repetida, apagar');
     await expect(row).toContainText('A repetida sai do app (as 3 parcelas dela');
     await row.scrollIntoViewIfNeeded();
@@ -177,6 +178,27 @@ test.describe('Conferência das parcelas na importação', () => {
     await sheet.getByRole('button', { name: /Importar \d+ lan|Salvar conferência/ }).click(); await page.waitForTimeout(900);
     const ids = (await dados(page)).lancamentos.map((l) => l.id);
     expect(ids).toContain('out'); expect(ids).toContain('set'); expect(ids).not.toContain('copia');
+    expect(erros).toEqual([]);
+  });
+
+  test('v2.64.4: mesma loja e valor, mas outra data — avisa sem escolher "apagar" sozinho', async ({ page }) => {
+    const D = dadosComParcelas();
+    const C = (id: string, data: string) => ({ id, tipo: 'saida' as const, valor: 40398, cat: 'lazer', data, desc: 'CINEMA CENTRAL', cartaoId: 'laranja', meio: 'credito' as const, parcelas: 3, fatura: '2026-10-07', importado: true, criado: 7 });
+    D.lancamentos.push(C('set20', '2026-09-20'), C('set08', '2026-09-08'));
+    const erros = await abrir(page, D);
+    await page.clock.setFixedTime(new Date('2026-11-30T14:00:00-03:00'));
+    await aba(page, 'Ajustes');
+    await page.getByText(/Importar fatura/).first().click(); await page.waitForTimeout(500);
+    const sheet = page.locator('.sheet');
+    await sheet.locator('.chip', { hasText: 'Cartão Laranja' }).click();
+    const fc = page.waitForEvent('filechooser');
+    await sheet.getByRole('button', { name: /arquivo|Escolher/i }).first().click();
+    await (await fc).setFiles('e2e/fixtures/fatura-ficticia-laranja-parcela.txt');
+    await page.waitForTimeout(1200);
+    const row = sheet.locator('.cp-row', { hasText: 'Cinema Central' });
+    await expect(row.locator('.cp-dup')).toContainText('outra data');
+    await expect(row.locator('.chip.on')).toHaveCount(0);
+    await expect(row.locator('.chip')).toHaveText(['É repetida, apagar', 'Antecipei/quitei', 'Foi cancelada', 'Vem depois']);
     expect(erros).toEqual([]);
   });
 });

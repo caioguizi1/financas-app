@@ -296,18 +296,22 @@ export function ImportarSheet({ cartaoId }: { cartaoId?: string }) {
                 return (
                   <div key={p.lanc.id} className="cp-row">
                     <div className="cp-row-t"><span>{nomeExib(p.lanc.desc) || catN(p.lanc.cat)} <span className="cp-tag">{p.i}/{p.n}</span></span><b className="num">{brl(-p.valor)}</b></div>
-                    {p.gemea
-                      ? <div className="cp-dup">Parece a <b>mesma compra registrada 2×</b>: “{nomeExib(p.gemea.desc) || catN(p.gemea.cat)}” ({dm(p.gemea.data)}{p.gemea.importado ? ', importada' : ''}) veio nesta fatura como {p.i}/{p.n} de {brl(p.valor)}. Esta aqui ({dm(p.lanc.data)}{p.lanc.importado ? ', importada' : ', lançada à mão'}) é a repetida.</div>
+                    {p.gemea && p.mesmaData
+                      ? <div className="cp-dup">Parece a <b>mesma compra registrada 2×</b>: “{nomeExib(p.gemea.desc) || catN(p.gemea.cat)}” ({dm(p.gemea.data)}{p.gemea.importado ? ', importada' : ''}) veio nesta fatura como {p.i}/{p.n} de {brl(p.valor)}. Esta aqui ({dm(p.lanc.data)}{p.lanc.importado ? ', importada' : ', lançada à mão'}) tem a mesma data — é a repetida.</div>
+                      : p.gemea
+                      ? <div className="cp-dup">Tem outra compra igual neste cartão que veio nesta fatura ({p.i}/{p.n} de {brl(p.valor)}), mas com <b>outra data</b>: {dm(p.gemea.data)} e esta, {dm(p.lanc.data)}. Se foram duas compras no mesmo lugar, esta não veio; se for repetida, apague.</div>
                       : <div className="dim hint cp-nota">{p.temLinha ? 'Há uma linha com esse valor no PDF, mas ligada a outra compra.' : `Não achei nenhuma linha de ${brl(p.valor)} no PDF.`}</div>}
                     <div className="cp-chips" role="radiogroup" aria-label={`O que houve com ${p.lanc.desc}`}>
-                      {(p.gemea ? [['duplicada', 'É repetida, apagar'], ['depois', 'São compras diferentes']] as const : [['antecipada', 'Antecipei/quitei'], ['cancelada', 'Foi cancelada'], ['depois', 'Vem depois']] as const).map(([k, r]) => (
+                      {(p.gemea && p.mesmaData ? [['duplicada', 'É repetida, apagar'], ['depois', 'São compras diferentes']] as const
+                        : p.gemea ? [['duplicada', 'É repetida, apagar'], ['antecipada', 'Antecipei/quitei'], ['cancelada', 'Foi cancelada'], ['depois', 'Vem depois']] as const
+                        : [['antecipada', 'Antecipei/quitei'], ['cancelada', 'Foi cancelada'], ['depois', 'Vem depois']] as const).map(([k, r]) => (
                         <Chip key={k} on={esc === k} onClick={() => setEscolhas((s) => ({ ...s, [p.lanc.id]: k }))}>{r}</Chip>
                       ))}
                     </div>
                     <div className="dim hint cp-nota">{esc === 'duplicada' ? `A repetida sai do app (as ${p.n} parcelas dela, ${brl(p.valor * p.n)}). Fica só a que veio no PDF. Desfazer a importação traz de volta.`
                       : esc === 'antecipada' ? `${p.faltam === 1 ? `A parcela ${p.i}/${p.n} (${brl(p.restante)}) sai do app.` : `A partir desta fatura, as ${p.faltam} parcelas que faltavam (${brl(p.restante)}) saem do app.`}${p.sugestao && !escolhas[p.lanc.id] ? ' Escolhido porque um crédito desta fatura bate com esse valor.' : ''}`
                       : esc === 'cancelada' ? `${p.faltam === 1 ? `A parcela ${p.i}/${p.n} sai do app` : `A partir desta fatura, as ${p.faltam} parcelas que faltavam saem do app`}; as já pagas ficam no histórico.`
-                      : esc === 'depois' ? (p.gemea ? 'As duas continuam no app.' : 'Continua prevista: o app espera de novo na próxima fatura.') : 'Sem escolha, continua prevista.'}</div>
+                      : esc === 'depois' ? (p.gemea && p.mesmaData ? 'As duas continuam no app.' : 'Continua prevista: o app espera de novo na próxima fatura.') : 'Sem escolha, continua prevista.'}</div>
                   </div>
                 );
               })}

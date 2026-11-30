@@ -121,7 +121,7 @@ describe('v2.64.2 · compra lançada à mão + importada (a "Love Suites")', () 
     const its = preparar(D2, linhas(), 'fatura', it2);
     expect(its.find((i) => /LOVE/.test(i.desc))!.jaLancado).toBe('imp'); // casa com a de mesma data e nome
     const c = conferirParcelas(D2, it2, '2026-12-07', its);
-    expect(c.naoVieram.map((p) => [p.lanc.id, p.i, p.n, p.gemea?.id, p.sugestao, p.temLinha])).toEqual([['man', 3, 3, 'imp', 'duplicada', true]]);
+    expect(c.naoVieram.map((p) => [p.lanc.id, p.i, p.n, p.gemea?.id, p.mesmaData, p.sugestao, p.temLinha])).toEqual([['man', 3, 3, 'imp', false, undefined, true]]); // datas 25/09 × 19/09: não afirma que é cópia
     const depois = aplicarFimParcelas(D2.lancamentos, [{ id: 'man', i: 3, escolha: 'duplicada' }], '2026-12-07');
     expect(depois.map((l) => l.id)).toEqual(['imp']);
     expect(eventosEntre({ ...D2, lancamentos: depois }, '2026-12-01', '2026-12-31').filter((e) => e.venc === '2026-12-07').map((e) => e.desc)).toEqual(['LOVESUITES MOTEL 3/3']);
@@ -163,5 +163,32 @@ describe('v2.64.3 · casar pela parcela (i/n) desta fatura', () => {
   it('sem o vencimento (como era antes): a 2/3 pegava a cópia da 3/3 e a compra certa ficava "não veio"', () => {
     const its = preparar(D3, lerTextoPDF(PDF3, '2026-11-30', true), 'fatura', it3);
     expect(its.map((i) => i.jaLancado)).toEqual(['set', 'copia']);
+  });
+});
+
+describe('v2.64.4 · a data da compra separa cópia de outra compra no mesmo lugar', () => {
+  const c4: Cartao = { id: 'it', nome: 'Itaú', fechamento: 30, vencimento: 7 };
+  const L4 = (id: string, data: string, valor: number): Lancamento => ({ id, tipo: 'saida', valor, cat: 'lazer', data, desc: 'LOVE SUITES', cartaoId: 'it', meio: 'credito', parcelas: 3, fatura: '2026-10-07', importado: true, criado: 1 });
+  const D4 = (ls: Lancamento[]): Data => ({ v: 1, onboarded: true, perfil: { nome: '' }, saldo: { valor: 0, data: '2026-11-30', ts: 1 }, recorrentes: [], cartoes: [c4], uso: {}, lancamentos: ls });
+  const PDF4 = 'Vencimento: 07/12/2026 | Fechamento: 30/11/2026\n20/09 LOVE SUITES 03/03 134,66';
+  it('mesma data (cópia): sugere apagar a repetida', () => {
+    const D = D4([L4('a', '2026-09-20', 40398), L4('b', '2026-09-20', 40398)]);
+    const p = conferirParcelas(D, c4, '2026-12-07', preparar(D, lerTextoPDF(PDF4, '2026-11-30', true), 'fatura', c4, '2026-12-07')).naoVieram[0];
+    expect([p.gemea?.id, p.mesmaData, p.sugestao]).toEqual(['a', true, 'duplicada']);
+  });
+  it('datas diferentes (duas compras no mesmo lugar): avisa, mas não escolhe "apagar" sozinho', () => {
+    const D = D4([L4('a', '2026-09-20', 40398), L4('b', '2026-09-08', 40398)]);
+    const p = conferirParcelas(D, c4, '2026-12-07', preparar(D, lerTextoPDF(PDF4, '2026-11-30', true), 'fatura', c4, '2026-12-07')).naoVieram[0];
+    expect([p.lanc.id, p.gemea?.id, p.mesmaData, p.sugestao]).toEqual(['b', 'a', false, undefined]);
+  });
+});
+
+describe('v2.64.4 · linha de parcela diferente e data longe é outra compra', () => {
+  it('a linha "2/3" de 28/10 não casa com a compra de 08/09 que o app espera como 3/3 — entra como compra nova', () => {
+    const c5: Cartao = { id: 'it', nome: 'Itaú', fechamento: 30, vencimento: 7 };
+    const D: Data = { v: 1, onboarded: true, perfil: { nome: '' }, saldo: { valor: 0, data: '2026-11-30', ts: 1 }, recorrentes: [], cartoes: [c5], uso: {},
+      lancamentos: [{ id: 'set', tipo: 'saida', valor: 40398, cat: 'lazer', data: '2026-09-08', desc: 'LOVE SUITES', cartaoId: 'it', meio: 'credito', parcelas: 3, fatura: '2026-10-07', importado: true, criado: 1 }] };
+    const its = preparar(D, lerTextoPDF('Vencimento: 07/12/2026 | Fechamento: 30/11/2026\n28/10 LOVE SUITES 02/03 134,66', '2026-11-30', true), 'fatura', c5, '2026-12-07');
+    expect([its[0].incluir, its[0].jaLancado]).toEqual([true, undefined]);
   });
 });
