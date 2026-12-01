@@ -29,7 +29,8 @@ test.describe('Extrato · Previsto do mês', () => {
     await evidencia(page, info, 'previsto-aberto');
     // fecha: some a lista, fica o resumo; continua fechado depois de recarregar
     await prev.locator('.prev-h').click(); await page.waitForTimeout(500);
-    await expect(prev.locator('.prev-list')).toHaveCount(0);
+    await expect(prev.locator('.prev-corpo')).toHaveAttribute('aria-hidden', 'true');
+    await expect(prev.locator('.prev-list .item').first()).toBeHidden();
     await expect(prev).toContainText('sai R$ 3.064,13');
     const primeiraRecente = page.locator('main.on .prev-lab + * .day').first();
     await expect(primeiraRecente).toContainText(/7 dez/i);
@@ -77,6 +78,23 @@ test.describe('Extrato · Previsto do mês', () => {
     await irPara(page, '2026-12-20');
     await page.locator('main.on .catf .chip', { hasText: 'Casa' }).click(); await page.waitForTimeout(400);
     await expect(page.locator('main.on .prev.vazio')).toHaveText('Nada previsto em Casa até 31/12.');
+    expect(erros).toEqual([]);
+  });
+
+  test('abrir/fechar não remonta a lista nem redesenha o resto do extrato (era o que deixava lento no iPhone)', { tag: '@safari' }, async ({ page }) => {
+    const D = realista();
+    for (let k = 0; k < 16; k++) D.recorrentes.push({ id: 'px' + k, tipo: 'saida', desc: 'Conta ' + k, cat: 'contas', valor: 5000 + k * 100, dia: 2 + k, inicio: '2026-01', meio: 'pix' });
+    const erros = await abrir(page, D);
+    await irPara(page, '2026-12-01');
+    const n = await page.locator('main.on .prev-list .item').count();
+    expect(n).toBeGreaterThan(15);
+    // marca os elementos atuais; depois de fechar e abrir, têm que ser os MESMOS nós (nada desmontado/remontado)
+    await page.evaluate(() => { document.querySelectorAll('main.on .prev-list .item, main.on .prev-lab ~ * .item, main.on .tot').forEach((e) => ((e as HTMLElement).dataset.marca = '1')); });
+    const antes = await page.locator('main.on [data-marca]').count();
+    for (let i = 0; i < 4; i++) { await page.locator('main.on .prev-h').click(); await page.waitForTimeout(350); }
+    expect(await page.locator('main.on [data-marca]').count()).toBe(antes);
+    expect(await page.locator('main.on .prev-list .item:not([data-marca])').count()).toBe(0);
+    await expect(page.locator('main.on .prev-list .item').first()).toBeVisible();
     expect(erros).toEqual([]);
   });
 

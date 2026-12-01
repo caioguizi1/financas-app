@@ -1,6 +1,6 @@
 import { AnimatePresence, m } from 'motion/react';
 import { porMes } from '../lib/recorrencia';
-import { useEffect, useState, type ReactNode } from 'react';
+import { memo, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { diaLabel, dm, mesCurto, MESL, monthKey, today } from '../lib/dates';
 import { resumoMes } from '../lib/engine';
 import { ativaEm, serieDe } from '../lib/versions';
@@ -32,7 +32,6 @@ import { setEstiloIco } from '../lib/estiloIco';
 import { ImportacoesTodasSheet } from '../sheets/ImportacoesTodas';
 import { setAbrirSempreOculto, useAbrirSempreOculto, useValoresOcultos } from '../lib/oculto';
 import { CartaoMini, Ico } from '../ui/Ico';
-import { Expande } from '../ui/Expande';
 
 /* ================= Extrato ================= */
 // v2.67 · bloco "Previsto" do mês atual: começa aberto; depois fica como a pessoa deixou (neste aparelho)
@@ -45,8 +44,62 @@ function DiasDoMes({ total, children }: { total: number; children: (lim: number)
   return <>{children(lim)}</>;
 }
 
+type ItemCartao = ReturnType<typeof comprasNoCartao>[number];
+type ItemFixoCartao = ReturnType<typeof fixosNoCartao>[number];
+interface DiaExtrato { d: string; evs: Evento[]; cartao: ItemCartao[]; fixos: ItemFixoCartao[] }
+
+/** Um dia do extrato (lançamentos + compras no cartão daquele dia). Memo: abrir/fechar o Previsto não redesenha os dias. */
+// `oculto` entra nas props de propósito: com memo, sem ele o olho não redesenharia os valores (R$ •••••)
+const DiaDoExtrato = memo(function DiaDoExtrato({ dia, t, marcarPrevisto }: { dia: DiaExtrato; t: string; marcarPrevisto: boolean; oculto: boolean }) {
+  const { d, evs, cartao, fixos } = dia;
+  const tot = evs.reduce((a, e) => a + e.valor, 0);
+  const noCartao = -cartao.reduce((s, x) => s + x.l.valor, 0) - fixos.reduce((s, x) => s + x.r.valor, 0);
+  return (
+    <div>
+      <div className="day"><span>{diaLabel(d)}{marcarPrevisto && d > t ? ' · previsto' : ''}</span>{evs.length > 0 && <span className="num">{brl(tot, true)}</span>}</div>
+      {evs.length > 0 && <div className="list"><AnimatePresence presenceAffectsLayout={false} initial={false}>
+        {evs.map((e) => <EvItem key={`${e.ref}-${e.desc}`} e={e} showDate={false} />)}
+      </AnimatePresence></div>}
+      {cartao.length + fixos.length > 0 && (
+        <>
+          <div className="nc-lab"><span>No cartão · sai na fatura</span><span className="num">{brl(noCartao)}</span></div>
+          <div className="list nc-list"><AnimatePresence presenceAffectsLayout={false} initial={false}>
+            {fixos.map((x) => <FixoCartaoItem key={`fc-${x.r.id}-${x.data}`} r={x.r} cartao={x.cartao} venc={x.venc} data={x.data} />)}
+            {cartao.map((x) => <CompraCartaoItem key={`cc-${x.l.id}`} l={x.l} cartao={x.cartao} venc={x.venc} />)}
+          </AnimatePresence></div>
+        </>
+      )}
+    </div>
+  );
+});
+
+/**
+ * v2.67.1 · "Previsto" do mês atual. Componente próprio (abrir/fechar só redesenha ele), lista sempre montada e
+ * aberta/fechada em CSS (sem montar 20 itens a cada toque, sem cascata de entrada) — no iPhone abria devagar.
+ * Cabeçalho no formato das linhas do extrato (ícone, título, resumo), pra ficar na mesma proporção.
+ */
+const Previsto = memo(function Previsto({ dias, t, ate, n, sai, entra, oculto }: { dias: DiaExtrato[]; t: string; ate: string; n: number; sai: number; entra: number; oculto: boolean }) {
+  const [aberto, setAberto] = useState(lerPrevisto);
+  const alternar = () => setAberto((a) => { gravarPrevisto(!a); return !a; });
+  return (
+    <div className={`prev ${aberto ? 'on' : ''}`}>
+      <button className="prev-h" onClick={alternar} aria-expanded={aberto}>
+        <span className="ico prev-ico"><Ico n="cronograma" size={19} /></span>
+        <span className="prev-tx">
+          <span className="prev-t">Previsto até {dm(ate)}<small> · {n} {n === 1 ? 'item' : 'itens'}</small></span>
+          <span className="prev-s">{sai > 0 && <span>sai <b className="num">{brl(sai)}</b></span>}{entra > 0 && <span>entra <b className="num pos">{brl(entra)}</b></span>}{sai === 0 && entra === 0 && <span>só compras no cartão</span>}</span>
+        </span>
+        <span className="prev-chev" aria-hidden><IChevron /></span>
+      </button>
+      <div className="prev-corpo" inert={!aberto} aria-hidden={!aberto}>
+        <div><div className="prev-list">{dias.map((x) => <DiaDoExtrato key={x.d} dia={x} t={t} marcarPrevisto={false} oculto={oculto} />)}</div></div>
+      </div>
+    </div>
+  );
+});
+
 export function Extrato() {
-  useValoresOcultos(); // re-renderiza quando o olho troca (valores R$ •••••)
+  const oculto = useValoresOcultos(); // re-renderiza quando o olho troca (valores R$ •••••) — e passa pros blocos com memo
   const D = useData();
   const n = new Date();
   const [[y, mo], setYM] = useState<[number, number]>([n.getFullYear(), n.getMonth()]);
@@ -58,9 +111,7 @@ export function Extrato() {
     if (`${y}-${String(mo + 1).padStart(2, '0')}` === mkVisto) setYM([Number(mkHoje.slice(0, 4)), Number(mkHoje.slice(5, 7)) - 1]);
     setMkVisto(mkHoje);
   }, [mkHoje, mkVisto, y, mo]);
-  const [prevAberto, setPrevAberto] = useState(lerPrevisto);
   const [dir, setDir] = useState(1);
-  const r = resumoMes(D, y, mo);
   const t = today();
   // filtro por categoria: mostra cada compra (inclusive as do cartão, no dia da fatura) e o total da categoria
   const [cat, setCat] = useState<string | null>(null);
@@ -72,57 +123,41 @@ export function Extrato() {
     setCat(pedido.cat);
     useUI.getState().pedirExtrato(null);
   }, [pedido]);
-  const cats = new Map<string, number>();
-  for (const e of r.evs) if (e.valor < 0) cats.set(e.cat, (cats.get(e.cat) ?? 0) - e.valor);
-  const listaCats = [...cats.entries()].sort((a, b) => b[1] - a[1]);
-  const evsView = cat ? r.evs.filter((e) => e.cat === cat) : agruparFaturas(r.evs, D.cartoes);
-  const ent = cat ? evsView.filter((e) => e.valor > 0).reduce((a, e) => a + e.valor, 0) : r.ent;
-  const sai = cat ? -evsView.filter((e) => e.valor < 0).reduce((a, e) => a + e.valor, 0) : r.sai;
-  const byDay = new Map<string, Evento[]>();
-  evsView.forEach((e) => byDay.set(e.data, [...(byDay.get(e.data) ?? []), e]));
-  // compras no cartão no dia da compra: só informativo (saem da conta no vencimento da fatura)
-  const ini = `${y}-${String(mo + 1).padStart(2, '0')}-01`, fim = `${y}-${String(mo + 1).padStart(2, '0')}-31`;
-  const cartao = comprasNoCartao(D, ini, fim).filter((x) => !cat || x.l.cat === cat);
-  const cartaoDia = new Map<string, typeof cartao>();
-  cartao.forEach((x) => cartaoDia.set(x.l.data, [...(cartaoDia.get(x.l.data) ?? []), x]));
-  const fixosCartao = fixosNoCartao(D, ini, fim).filter((x) => !cat || x.r.cat === cat);
-  const fixoDia = new Map<string, typeof fixosCartao>();
-  fixosCartao.forEach((x) => fixoDia.set(x.data, [...(fixoDia.get(x.data) ?? []), x]));
-  const noCartao = (d: string) => -(cartaoDia.get(d) ?? []).reduce((s, x) => s + x.l.valor, 0) - (fixoDia.get(d) ?? []).reduce((s, x) => s + x.r.valor, 0);
-  const days = [...new Set([...byDay.keys(), ...cartaoDia.keys(), ...fixoDia.keys()])].sort().reverse();
+  // v2.67.1: a conta do mês numa vez só por (dados, mês, categoria, dia) — antes refazia a cada toque na tela
+  const v = useMemo(() => {
+    const r = resumoMes(D, y, mo);
+    const cats = new Map<string, number>();
+    for (const e of r.evs) if (e.valor < 0) cats.set(e.cat, (cats.get(e.cat) ?? 0) - e.valor);
+    const listaCats = [...cats.entries()].sort((a, b) => b[1] - a[1]);
+    const evsView = cat ? r.evs.filter((e) => e.cat === cat) : agruparFaturas(r.evs, D.cartoes);
+    const ent = cat ? evsView.filter((e) => e.valor > 0).reduce((a, e) => a + e.valor, 0) : r.ent;
+    const sai = cat ? -evsView.filter((e) => e.valor < 0).reduce((a, e) => a + e.valor, 0) : r.sai;
+    const mk = `${y}-${String(mo + 1).padStart(2, '0')}`;
+    const ini = `${mk}-01`, fim = `${mk}-31`;
+    const dias = new Map<string, DiaExtrato>();
+    const diaDe = (d: string) => { let x = dias.get(d); if (!x) { x = { d, evs: [], cartao: [], fixos: [] }; dias.set(d, x); } return x; };
+    evsView.forEach((e) => diaDe(e.data).evs.push(e));
+    // compras no cartão no dia da compra: só informativo (saem da conta no vencimento da fatura)
+    comprasNoCartao(D, ini, fim).filter((x) => !cat || x.l.cat === cat).forEach((x) => diaDe(x.l.data).cartao.push(x));
+    fixosNoCartao(D, ini, fim).filter((x) => !cat || x.r.cat === cat).forEach((x) => diaDe(x.data).fixos.push(x));
+    const todos = [...dias.values()].sort((a, b) => (a.d < b.d ? 1 : -1));
+    // v2.67 · mês atual: o que ainda vai acontecer (depois de hoje) no "Previsto", o mais próximo primeiro;
+    // abaixo, hoje e o que já passou, do mais novo pro mais velho
+    const mesAtual = mk === monthKey(t);
+    const futuros = mesAtual ? todos.filter((x) => x.d > t).reverse() : [];
+    const passados = mesAtual ? todos.filter((x) => x.d <= t) : todos;
+    const evsFut = futuros.flatMap((x) => x.evs);
+    return {
+      cats, listaCats, ent, sai, mesAtual, futuros, passados, total: todos.length,
+      nFut: futuros.reduce((a, x) => a + x.evs.length + x.cartao.length + x.fixos.length, 0),
+      saiFut: -evsFut.filter((e) => e.valor < 0).reduce((a, e) => a + e.valor, 0),
+      entFut: evsFut.filter((e) => e.valor > 0).reduce((a, e) => a + e.valor, 0),
+      fimMes: `${mk}-${String(new Date(y, mo + 1, 0).getDate()).padStart(2, '0')}`,
+      saiMes: r.sai,
+    };
+  }, [D, y, mo, cat, t]);
+  const { cats, listaCats, ent, sai, mesAtual, futuros, passados } = v;
   const sob = ent - sai;
-  // v2.67 · mês atual: o que ainda vai acontecer (depois de hoje) num bloco "Previsto" no topo, em ordem de data
-  // (o mais próximo primeiro); abaixo, hoje e o que já passou, do mais novo pro mais velho
-  const mesAtual = `${y}-${String(mo + 1).padStart(2, '0')}` === monthKey(t);
-  const futuros = mesAtual ? days.filter((d) => d > t).reverse() : [];
-  const passados = mesAtual ? days.filter((d) => d <= t) : days;
-  const evsFut = futuros.flatMap((d) => byDay.get(d) ?? []);
-  const nFut = evsFut.length + futuros.reduce((a, d) => a + (cartaoDia.get(d) ?? []).length + (fixoDia.get(d) ?? []).length, 0);
-  const saiFut = -evsFut.filter((e) => e.valor < 0).reduce((a, e) => a + e.valor, 0);
-  const entFut = evsFut.filter((e) => e.valor > 0).reduce((a, e) => a + e.valor, 0);
-  const fimMes = `${y}-${String(mo + 1).padStart(2, '0')}-${String(new Date(y, mo + 1, 0).getDate()).padStart(2, '0')}`;
-  const alternarPrevisto = () => setPrevAberto((a) => { gravarPrevisto(!a); return !a; });
-  const dia = (d: string, previsto: boolean) => {
-    const evd = byDay.get(d) ?? [];
-    const tot = evd.reduce((a, e) => a + e.valor, 0);
-    return (
-      <m.div key={d}>
-        <div className="day"><span>{diaLabel(d)}{!previsto && d > t ? ' · previsto' : ''}</span>{evd.length > 0 && <span className="num">{brl(tot, true)}</span>}</div>
-        {evd.length > 0 && <div className="list"><AnimatePresence presenceAffectsLayout={false} initial={false}>
-          {evd.map((e) => <EvItem key={`${e.ref}-${e.desc}`} e={e} showDate={false} />)}
-        </AnimatePresence></div>}
-        {(cartaoDia.get(d) ?? []).length + (fixoDia.get(d) ?? []).length > 0 && (
-          <>
-            <div className="nc-lab"><span>No cartão · sai na fatura</span><span className="num">{brl(noCartao(d))}</span></div>
-            <div className="list nc-list"><AnimatePresence presenceAffectsLayout={false} initial={false}>
-              {(fixoDia.get(d) ?? []).map((x) => <FixoCartaoItem key={`fc-${x.r.id}-${x.data}`} r={x.r} cartao={x.cartao} venc={x.venc} data={x.data} />)}
-              {(cartaoDia.get(d) ?? []).map((x) => <CompraCartaoItem key={`cc-${x.l.id}`} l={x.l} cartao={x.cartao} venc={x.venc} />)}
-            </AnimatePresence></div>
-          </>
-        )}
-      </m.div>
-    );
-  };
   const move = (d: 1 | -1) => { const x = new Date(y, mo + d, 1); setDir(d); setYM([x.getFullYear(), x.getMonth()]); };
 
   return (
@@ -139,38 +174,23 @@ export function Extrato() {
         <div><div className="k">Entrou</div><div className="v num pos"><AnimatedBRL value={ent} /></div></div>
         <div><div className="k">{cat ? `Em ${catN(cat)}` : 'Saiu'}</div><div className="v num"><AnimatedBRL value={-sai} /></div></div>
         {cat
-          ? <div><div className="k">Do total</div><div className="v num">{r.sai ? Math.round((sai / r.sai) * 100) : 0}%</div></div>
+          ? <div><div className="k">Do total</div><div className="v num">{v.saiMes ? Math.round((sai / v.saiMes) * 100) : 0}%</div></div>
           : <div><div className="k">Sobra</div><div className={`v num ${sob < 0 ? 'neg' : 'pos'}`}><AnimatedBRL value={sob} sign /></div></div>}
       </div>
       {listaCats.length > 1 && (
         <div className="catf">
           <Chip on={!cat} onClick={() => setCat(null)}>Todas</Chip>
-          {listaCats.map(([k, v]) => <Chip key={k} on={cat === k} onClick={() => setCat(cat === k ? null : k)}><CatGlyph cat={k} />{catN(k)} · {brl(v)}</Chip>)}
+          {listaCats.map(([k, val]) => <Chip key={k} on={cat === k} onClick={() => setCat(cat === k ? null : k)}><CatGlyph cat={k} />{catN(k)} · {brl(val)}</Chip>)}
           {cat && !cats.has(cat) && <Chip on onClick={() => setCat(null)}><CatGlyph cat={cat} />{catN(cat)}</Chip>}
         </div>
       )}
-      {mesAtual && (futuros.length > 0 ? (
-        <div className={`prev ${prevAberto ? 'on' : ''}`}>
-          <button className="prev-h" onClick={alternarPrevisto} aria-expanded={prevAberto}>
-            <span className="prev-t"><Ico n="cronograma" size={17} /><b>Previsto até {dm(fimMes)}</b><span className="dim"> · {nFut} {nFut === 1 ? 'item' : 'itens'}</span></span>
-            <span className="prev-s">
-              {saiFut > 0 && <span>sai <b className="num">{brl(saiFut)}</b></span>}
-              {entFut > 0 && <span>entra <b className="num pos">{brl(entFut)}</b></span>}
-              {saiFut === 0 && entFut === 0 && <span>só compras no cartão</span>}
-            </span>
-            <span className="prev-chev"><IChevron /></span>
-          </button>
-          <AnimatePresence presenceAffectsLayout={false} initial={false}>
-            {prevAberto && <Expande className="prev-list"><Lista>{futuros.map((d) => dia(d, true))}</Lista></Expande>}
-          </AnimatePresence>
-        </div>
-      ) : (
-        <div className="prev vazio"><Ico n="cronograma" size={17} />{cat ? `Nada previsto em ${catN(cat)} até ${dm(fimMes)}.` : `Nada mais previsto em ${MESL[mo].toLowerCase()}.`}</div>
-      ))}
-      {mesAtual && passados.length > 0 && <div className="lab prev-lab">Até hoje</div>}
+      {mesAtual && (futuros.length > 0
+        ? <Previsto dias={futuros} t={t} ate={v.fimMes} n={v.nFut} sai={v.saiFut} entra={v.entFut} oculto={oculto} />
+        : <div className="prev vazio"><span className="ico prev-ico"><Ico n="cronograma" size={19} /></span><span>{cat ? `Nada previsto em ${catN(cat)} até ${dm(v.fimMes)}.` : `Nada mais previsto em ${MESL[mo].toLowerCase()}.`}</span></div>)}
+      {mesAtual && passados.length > 0 && <div className="prev-lab">Até hoje</div>}
       <DiasDoMes key={`${y}-${mo}-${cat ?? ''}`} total={passados.length}>{(lim) => (
       <Lista>
-        {passados.length ? passados.slice(0, lim).map((d) => dia(d, false))
+        {passados.length ? passados.slice(0, lim).map((x) => <DiaDoExtrato key={x.d} dia={x} t={t} marcarPrevisto oculto={oculto} />)
           : mesAtual && futuros.length ? null
           : <div className="card empty" style={{ marginTop: 14 }}>{cat ? `Nada em ${catN(cat)} neste mês.` : 'Nenhuma movimentação neste mês.'}</div>}
       </Lista>

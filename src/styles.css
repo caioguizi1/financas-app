@@ -1255,19 +1255,31 @@ html { touch-action: manipulation }
 .ep-datas .chip:not(.on) { background: var(--card2) }
 .nw { white-space: nowrap }
 
-/* v2.67 · Previsto (mês atual) no topo do extrato */
-.prev { margin: 14px 0 2px; background: var(--card); border: 1px solid var(--line); border-radius: 18px; overflow: hidden }
-.prev-h { width: 100%; display: grid; grid-template-columns: 1fr auto; grid-template-rows: auto auto; column-gap: 8px; row-gap: 3px; align-items: center; padding: 13px 14px; background: none; border: 0; color: var(--text); text-align: left; font: inherit; cursor: pointer }
-.prev-t { display: flex; align-items: center; gap: 7px; font-size: 14.5px; min-width: 0 }
-.prev-t svg { color: var(--acc-hi); flex: none }
-.prev-t .dim { font-weight: 500; white-space: nowrap }
-.prev-s { grid-column: 1; display: flex; gap: 12px; flex-wrap: wrap; font-size: 13px; color: var(--mut); padding-left: 24px }
-.prev-s b { color: var(--text); font-weight: 650 }
+/* v2.67.1 · Previsto (mês atual) no topo do extrato — cabeçalho no formato de uma linha do extrato;
+   abre/fecha em CSS (grid 0fr → 1fr), com a lista já montada */
+.prev { margin: 14px 0 0; background: var(--card); border: 1px solid var(--line); border-radius: var(--r); overflow: hidden }
+[data-theme='light'] .prev { box-shadow: 0 1px 2px rgba(35, 25, 80, 0.04) }
+.prev-h { width: 100%; display: flex; align-items: center; gap: 12px; padding: 12px 14px 12px 16px; background: none; border: 0; color: var(--text); text-align: left; font: inherit; cursor: pointer; -webkit-tap-highlight-color: transparent }
+.prev-h:active { background: var(--card2) }
+.prev-ico { color: var(--acc-hi); background: color-mix(in srgb, var(--acc-hi) 14%, transparent) }
+.prev-tx { flex: 1; min-width: 0; display: grid; gap: 2px }
+.prev-t { font-size: 15px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis }
+.prev-t small { font-size: 13px; font-weight: 500; color: var(--mut) }
+.prev-s { font-size: 12.5px; color: var(--mut); line-height: 1.4; display: flex; flex-wrap: wrap; column-gap: 10px }
+.prev-s > span { white-space: nowrap }
+.prev-s b { color: var(--text); font-weight: 600 }
 .prev-s b.pos { color: var(--in) }
-.prev-chev { grid-column: 2; grid-row: 1 / span 2; display: grid; place-items: center; color: var(--dim); transform: rotate(90deg); transition: transform .22s ease }
+.prev-chev { flex: none; display: grid; place-items: center; width: 24px; height: 24px; color: var(--dim); transform: rotate(90deg); transition: transform .24s cubic-bezier(.32, .72, 0, 1) }
 .prev.on .prev-chev { transform: rotate(-90deg) }
+.prev-corpo { display: grid; grid-template-rows: 0fr; transition: grid-template-rows .26s cubic-bezier(.32, .72, 0, 1), visibility 0s linear .26s; visibility: hidden }
+.prev.on .prev-corpo { grid-template-rows: 1fr; visibility: visible; transition: grid-template-rows .28s cubic-bezier(.32, .72, 0, 1), visibility 0s }
+.prev-corpo > div { min-height: 0; overflow: hidden }
 .prev-list { padding: 0 10px 10px; border-top: 1px solid var(--line) }
-.prev-list .day:first-child { padding-top: 10px }
-.prev.vazio { display: flex; align-items: center; gap: 8px; padding: 12px 14px; font-size: 13.5px; color: var(--mut) }
-.prev.vazio svg { color: var(--dim); flex: none }
-.prev-lab { margin-top: 16px }
+.prev-list .day { padding-top: 12px }
+.prev-list .list { background: var(--card2); border-color: transparent; box-shadow: none }
+.prev-list .list .item { border-bottom-color: var(--line) }
+.prev.vazio { display: flex; align-items: center; gap: 12px; padding: 12px 16px; font-size: 14px; color: var(--mut) }
+.prev.vazio .prev-ico { color: var(--dim); background: var(--card3) }
+.prev-lab { font-size: 12.5px; font-weight: 650; color: var(--dim); text-transform: uppercase; letter-spacing: .06em; padding: 18px 4px 0 }
+.prev-lab + * > :first-child > .day:first-child, .prev-lab + * > div:first-child .day { padding-top: 8px }
+@media (prefers-reduced-motion: reduce) { .prev-corpo, .prev.on .prev-corpo, .prev-chev { transition: none } }
