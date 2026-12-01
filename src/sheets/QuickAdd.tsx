@@ -4,7 +4,7 @@ import { CAT_IN, CAT_OUT, catE, catN } from '../lib/categories';
 import { aprender, sugerir } from '../lib/smart';
 import { SmartDesc, SmartHint } from '../ui/Smart';
 import { addDays, dateOf, diaLabel, dm, mesCurto, monthKey, parse, today } from '../lib/dates';
-import { pagamentoCartao } from '../lib/engine';
+import { cicloCartao, cicloDoVenc, outroCiclo, vencReal } from '../lib/engine';
 import { brl, uid } from '../lib/money';
 import type { Lancamento, Meio, Recorrente } from '../lib/types';
 import { closeSheet, getData, mutate, openSheet, restore, toast, withUndo } from '../store';
@@ -95,7 +95,9 @@ export function QuickAdd({ lanc, inicial }: { lanc?: Lancamento; inicial?: Parti
   const pd = parse(l.data);
   const desloc = !cartao && parcelado ? adiar : 0;
   const compraN = (i: number) => dateOf(pd.getFullYear(), pd.getMonth() + i + (cartao ? 0 : desloc), pd.getDate());
-  const saida = (i: number) => (cartao ? pagamentoCartao(cartao, compraN(i)) : compraN(i));
+  // v2.66: no cartão, a parcela i cai i faturas depois da 1ª (igual ao motor) — não pela data + i meses
+  const ciclo0 = cartao ? (l.fatura && l.cartaoId === cartao.id ? cicloDoVenc(cartao, l.fatura) : cicloCartao(cartao, l.data)) : null;
+  const saida = (i: number) => (cartao ? vencReal(cartao, outroCiclo(cartao, ciclo0!, i)) : compraN(i));
   const fmtData = (iso: string) => `${dm(iso)}/${iso.slice(2, 4)}`;
 
   const t = today();
@@ -233,7 +235,12 @@ export function QuickAdd({ lanc, inicial }: { lanc?: Lancamento; inicial?: Parti
                 )}
                 {parcelas > 1 ? (
                   <div className="cr-l">
-                    <b className="num">{parcelas}x de {brl(valorParcela)}</b> (total {brl(total)}) · 1ª em {fmtData(saida(0))}, última em {fmtData(saida(parcelas - 1))}
+                    <b className="num">{parcelas}x de {brl(valorParcela)}</b> (total {brl(total)}) · 1ª em {fmtData(saida(0))}, {(() => { // v2.66: antecipada/cancelada → a última que fica e o que saiu
+                      const f = l.fimParcelas && l.fimParcelas.ate < parcelas ? l.fimParcelas : null;
+                      if (!f) return <>última em {fmtData(saida(parcelas - 1))}</>;
+                      const saiu = parcelas - f.ate;
+                      return <>{f.ate > 0 ? <>última em {fmtData(saida(f.ate - 1))} </> : null}({saiu === 1 ? `${parcelas}ª` : `${saiu} últimas`} {f.motivo === 'antecipada' ? (saiu === 1 ? 'antecipada' : 'antecipadas') : (saiu === 1 ? 'cancelada' : 'canceladas')})</>;
+                    })()}
                   </div>
                 ) : cartao ? <div className="cr-l">Sai da conta em <b>{fmtData(saida(0))}</b></div> : null}
               </Expande>

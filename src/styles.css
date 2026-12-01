@@ -1253,3 +1253,4 @@ html { touch-action: manipulation }
 .ep-valor small { color: var(--mut) }
 .wparc[role=button] { cursor: pointer }
 .ep-datas .chip:not(.on) { background: var(--card2) }
+.nw { white-space: nowrap }

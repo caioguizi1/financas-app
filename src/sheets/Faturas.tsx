@@ -16,7 +16,7 @@ import type { Fatura } from '../lib/faturas';
 import { ImportarSheet } from './Importar';
 import { CartaoMini } from '../ui/Ico';
 import { CatGlyph } from '../ui/CatIco';
-import { nomeExib } from '../ui/nome';
+import { nomeEv } from '../ui/nome';
 import { resumoParcelas } from '../lib/importacoes';
 import { FaturaPassadaSheet } from './FaturaPassada';
 import { useAosPoucos } from '../ui/useAosPoucos';
@@ -80,7 +80,7 @@ export function FaturasSheet({ cartaoId }: { cartaoId: string }) {
                   const l = D.lancamentos.find((x) => x.id === e.ref);
                   return (
                     <button key={k} className="fat-it" onClick={() => l && openSheet(<QuickAdd lanc={l} />)} disabled={!l}>
-                      <span><CatGlyph cat={e.cat} ico={e.ico} solo /></span><span className="m"><span className="m-n">{nomeExib(e.desc)}{e.fixo ? ' · fixo' : ''}</span>{e.adiado && <span className="tag tag-l" title="Compra pulada (Pula Compra): paga nesta fatura">PULADA</span>}</span><span className="num">{brl(e.valor)}</span>
+                      <span><CatGlyph cat={e.cat} ico={e.ico} solo /></span><span className="m"><span className="m-n">{nomeEv(e)}{e.fixo ? ' · fixo' : ''}</span>{e.adiado && <span className="tag tag-l" title="Compra pulada (Pula Compra): paga nesta fatura">PULADA</span>}</span><span className="num">{brl(e.valor)}</span>
                     </button>
                   );
                 })}

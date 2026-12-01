@@ -45,7 +45,7 @@ test.describe('Simulador "E se eu comprar…?"', () => {
     await page.locator('.sheet .chip', { hasText: 'Cartão Roxo' }).click();
     await page.locator('.sheet .sim-op', { hasText: '2x' }).click();
     await page.getByRole('button', { name: 'Lançar 2x no Cartão Roxo' }).click();
-    await page.waitForTimeout(600);
+    await expect(page.locator('.sheet .sheet-head')).toHaveCount(1); // espera o simulador terminar de sair (sob carga, > 600 ms)
     await expect(page.locator('.sheet .sheet-head')).toContainText('Novo lançamento');
     await expect(page.locator('.sheet .amount')).toContainText('300,00');
     await expect(page.locator('.sheet .smart-desc input')).toHaveValue('Fone');

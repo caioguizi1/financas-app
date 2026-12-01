@@ -31,15 +31,21 @@ const dias = (a: ISODate, b: ISODate) => Math.round((parse(b).getTime() - parse(
 
 export interface ParcelaAberta { lanc: Lancamento; total: number; pagas: number; restante: number; ultima: ISODate; valorParcela: number }
 
+/** v2.66 · Parcelado que com certeza já acabou (a última parcela possível é antes de hoje): nem calcula. */
+const jaTerminou = (l: Lancamento, hoje: ISODate) => {
+  const ultimo = l.fatura && l.fatura > l.data ? l.fatura : l.data;
+  return addDays(ultimo, 31 * ((l.parcelas ?? 1) + (l.adiar ?? 0) + 3)) < hoje;
+};
+
 /** Compras parceladas com parcelas ainda por vir. */
 export function parcelasAbertas(D: Data, hoje: ISODate): ParcelaAberta[] {
   return D.lancamentos
-    .filter((l) => l.tipo === 'saida' && (l.parcelas ?? 1) > 1)
+    .filter((l) => l.tipo === 'saida' && (l.parcelas ?? 1) > 1 && !jaTerminou(l, hoje))
     .map((l) => {
       const evs = eventosEntre({ ...D, recorrentes: [], lancamentos: [l] }, addDays(l.data, -1), addDays(l.data, 31 * ((l.parcelas ?? 1) + 2)));
       const futuras = evs.filter((e) => e.data > hoje);
       return {
-        lanc: l, total: evs.length, pagas: evs.length - futuras.length,
+        lanc: l, total: Math.max(l.parcelas ?? 1, evs.length), pagas: evs.length - futuras.length,
         restante: -futuras.reduce((a, e) => a + e.valor, 0),
         ultima: evs[evs.length - 1]?.data ?? l.data,
         valorParcela: -(futuras[0]?.valor ?? evs[0]?.valor ?? 0),
@@ -60,7 +66,7 @@ export function parcelasPorMes(D: Data, hoje: ISODate): ParcelasMes[] {
   const meses = new Map<string, Map<string, { nome: string; valor: number }>>();
   let ultima = hoje;
   for (const l of D.lancamentos) {
-    if (l.tipo !== 'saida' || (l.parcelas ?? 1) <= 1) continue;
+    if (l.tipo !== 'saida' || (l.parcelas ?? 1) <= 1 || jaTerminou(l, hoje)) continue;
     const evs = eventosEntre({ ...D, recorrentes: [], lancamentos: [l] }, addDays(l.data, -1), addDays(l.data, 31 * ((l.parcelas ?? 1) + 2)));
     for (const e of evs) {
       if (e.data <= hoje) continue;

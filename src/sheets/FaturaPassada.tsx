@@ -13,7 +13,7 @@ import { openSheet, useData } from '../store';
 import { CatGlyph } from '../ui/CatIco';
 import { Chip } from '../ui/Controls';
 import { CartaoMini } from '../ui/Ico';
-import { nomeExib } from '../ui/nome';
+import { nomeEv, nomeExib } from '../ui/nome';
 import { SheetHeader } from '../ui/Sheet';
 import { catsDe, FiltroBar } from '../ui/Filtros';
 import { QuickAdd } from './QuickAdd';
@@ -78,7 +78,7 @@ export function FaturaPassadaSheet({ cartaoId, venc, voltar }: { cartaoId: strin
               <button key={k} className="fat-it" onClick={() => l && openSheet(<QuickAdd lanc={l} />)} disabled={!l}>
                 <span><CatGlyph cat={e.cat} ico={e.ico} solo /></span>
                 <span className="m">
-                  <span className="m-n">{nomeExib(e.desc)}{e.fixo ? ' · fixo' : ''}</span>
+                  <span className="m-n">{nomeEv(e)}{e.fixo ? ' · fixo' : ''}</span>
                   <span className="fp-sub">{l ? fmt(l.data) : fmt(e.data)}{e.adiado && <span className="tag" title="Compra pulada (Pula Compra): paga nesta fatura">PULADA</span>}</span>
                 </span>
                 <span className={`num ${e.valor > 0 ? 'pos' : ''}`}>{brl(e.valor, e.valor > 0)}</span>

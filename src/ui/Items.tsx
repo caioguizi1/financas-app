@@ -10,7 +10,7 @@ import { EditRec } from '../sheets/EditRec';
 import { QuickAdd } from '../sheets/QuickAdd';
 import { FaturasSheet } from '../sheets/Faturas';
 import { SwipeRow } from './SwipeRow';
-import { nomeExib } from './nome';
+import { nomeEv, nomeExib } from './nome';
 import { CatTile } from './CatIco';
 import { CartaoMini } from './Ico';
 
@@ -67,7 +67,7 @@ export function EvItem({ e, showDate = true }: { e: Evento; showDate?: boolean }
       <div className="item">
         {e.cat === 'fatura' && cartaoDe(e) ? <CatTile cat="fatura"><CartaoMini c={cartaoDe(e)!} /></CatTile> : <CatTile cat={e.cat} ico={e.ico} />}
         <div className="m">
-          <div className="t">{nomeExib(e.desc) || catN(e.cat)}{e.fixo && <span className="tag">FIXO</span>}{e.itens?.some((x) => x.estimativa) && !e.estimativa && <span className="tag">+ESTIMATIVA</span>}</div>
+          <div className="t">{nomeEv(e) || catN(e.cat)}{e.fixo && <span className="tag">FIXO</span>}{e.itens?.some((x) => x.estimativa) && !e.estimativa && <span className="tag">+ESTIMATIVA</span>}</div>
           {(sub || e.adiado) && <div className="s">{sub}{e.adiado && <span className="tag tag-l" title="Compra pulada (Pula Compra): paga nesta fatura">PULADA</span>}</div>}
         </div>
         <div className={`v num ${e.valor > 0 ? 'pos' : ''}`}>{brl(e.valor, true)}</div>
@@ -83,7 +83,10 @@ export function EvItem({ e, showDate = true }: { e: Evento; showDate?: boolean }
 export function CompraCartaoItem({ l, cartao, venc }: { l: Lancamento; cartao: Cartao; venc: ISODate | null }) {
   const edit = () => openSheet(<QuickAdd lanc={l} />);
   const n = l.parcelas ?? 1;
-  const fim = l.fimParcelas ? `${l.fimParcelas.motivo === 'antecipada' ? 'antecipada' : 'cancelada'} em ${mesCurto(monthKey(l.fimParcelas.venc))}` : '';
+  // v2.66: com a data informada, "12ª antecipada em 25/01/26"; sem ela (importação), o mês da 1ª que saiu
+  const f = l.fimParcelas;
+  const quais = f ? (n - f.ate === 1 ? `${n}ª` : `${n - f.ate} parcelas`) : '';
+  const fim = f ? `${quais} ${f.motivo === 'antecipada' ? 'antecipada' : 'cancelada'}${n - f.ate > 1 ? 's' : ''} ${f.em ? `em ${dm(f.em)}/${f.em.slice(2, 4)}` : `a partir de ${mesCurto(monthKey(f.venc))}`}` : '';
   const sub = [cartao.nome, venc ? `fatura ${dm(venc)}` : '', n > 1 ? `${n}x de ${brl(Math.floor(l.valor / n))}` : '', fim].filter(Boolean).join(' · ').replace(/R\$ /g, 'R$\u00a0');
   return (
     <SwipeRow id={`cc-${l.id}`} onTap={edit} onEdit={edit} onDelete={() => apagarLanc(l.id)}>
