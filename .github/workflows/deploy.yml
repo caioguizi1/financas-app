@@ -41,7 +41,7 @@ jobs:
   # e o resumo no Summary da execução.
   e2e:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 35 # v2.66.1: a varredura profunda (2 níveis, 2 temas) levou a suíte a ~20 min
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
