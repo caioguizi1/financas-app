@@ -1254,3 +1254,20 @@ html { touch-action: manipulation }
 .wparc[role=button] { cursor: pointer }
 .ep-datas .chip:not(.on) { background: var(--card2) }
 .nw { white-space: nowrap }
+
+/* v2.67 · Previsto (mês atual) no topo do extrato */
+.prev { margin: 14px 0 2px; background: var(--card); border: 1px solid var(--line); border-radius: 18px; overflow: hidden }
+.prev-h { width: 100%; display: grid; grid-template-columns: 1fr auto; grid-template-rows: auto auto; column-gap: 8px; row-gap: 3px; align-items: center; padding: 13px 14px; background: none; border: 0; color: var(--text); text-align: left; font: inherit; cursor: pointer }
+.prev-t { display: flex; align-items: center; gap: 7px; font-size: 14.5px; min-width: 0 }
+.prev-t svg { color: var(--acc-hi); flex: none }
+.prev-t .dim { font-weight: 500; white-space: nowrap }
+.prev-s { grid-column: 1; display: flex; gap: 12px; flex-wrap: wrap; font-size: 13px; color: var(--mut); padding-left: 24px }
+.prev-s b { color: var(--text); font-weight: 650 }
+.prev-s b.pos { color: var(--in) }
+.prev-chev { grid-column: 2; grid-row: 1 / span 2; display: grid; place-items: center; color: var(--dim); transform: rotate(90deg); transition: transform .22s ease }
+.prev.on .prev-chev { transform: rotate(-90deg) }
+.prev-list { padding: 0 10px 10px; border-top: 1px solid var(--line) }
+.prev-list .day:first-child { padding-top: 10px }
+.prev.vazio { display: flex; align-items: center; gap: 8px; padding: 12px 14px; font-size: 13.5px; color: var(--mut) }
+.prev.vazio svg { color: var(--dim); flex: none }
+.prev-lab { margin-top: 16px }
