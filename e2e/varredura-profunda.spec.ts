@@ -52,7 +52,8 @@ for (const tema of ['light', 'dark'] as const) for (const aba of ['Início', 'Ex
     const fecharTopo = async (alvo: number) => {
       for (let i = 0; i < 4 && (await nSheets()) > alvo; i++) {
         const sair = page.locator('.sair').getByRole('button', { name: 'Sair sem salvar' });
-        if (await sair.count()) await sair.click(); else await page.keyboard.press('Escape');
+        // com tempo curto: o "Sair sem salvar" pode estar saindo da tela; aí tenta de novo pelo Esc
+        if (await sair.count()) await sair.click({ timeout: 2000 }).catch(() => page.keyboard.press('Escape')); else await page.keyboard.press('Escape');
         await page.waitForTimeout(450);
       }
     };

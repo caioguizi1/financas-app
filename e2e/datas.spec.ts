@@ -16,6 +16,10 @@ async function novaEntrada(p: Page, cents: string) {
   await p.locator('.fab').tap();
   await p.locator('.sheet .seg button', { hasText: 'Entrada' }).tap();
   await p.locator('.sheet .amount.tap').tap();
+  // v2.66.3: com a máquina carregada, o toque no valor às vezes chegava antes da janela terminar de abrir e o
+  // teclado não aparecia (o teste ficava 1 min esperando a tecla). Confere que abriu; se não, toca de novo.
+  if (!(await p.locator('.sheet .tec').isVisible())) { await p.waitForTimeout(400); if (!(await p.locator('.sheet .tec').isVisible())) await p.locator('.sheet .amount.tap').tap(); }
+  await p.locator('.sheet .tec .key').first().waitFor();
   for (const k of cents) await p.locator(`.sheet .key[aria-label="${k}"]`).tap();
   await p.locator('.sheet .tec-ok').tap();
   await p.locator('.sheet .smart-desc input').fill('Venda');

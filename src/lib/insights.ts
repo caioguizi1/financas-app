@@ -166,7 +166,7 @@ export function gerarInsights(D: Data, hoje: ISODate): Insight[] {
       if (f.total <= 0) continue;
       out.push({ id: `fat-${c.id}-${f.status}`, ico: '💳', tom: f.status === 'fechada' ? 'alerta' : 'info', peso: f.status === 'fechada' ? 85 : 70,
         titulo: `Fatura ${c.nome}${f.status === 'fechada' ? ' fechada' : ''}: ${brl(f.total)}`,
-        texto: f.status === 'fechada' ? `Já fechou — vence ${dm(f.vencimento)}.` : `Aberta, vence ${dm(f.vencimento)}. Compras até o dia ${c.fechamento - 1 || 'do fechamento'} entram nela.` });
+        texto: f.status === 'fechada' ? `Já fechou — vence ${dm(f.vencimento)}.` : `Aberta, vence ${dm(f.vencimento)}. Compras até ${dm(addDays(f.fecha, -1))} entram nela.` });
     }
   }
 

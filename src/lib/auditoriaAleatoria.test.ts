@@ -31,7 +31,7 @@ function cenario(seed: number): Data {
   const pick = <T,>(xs: readonly T[]) => xs[Math.floor(r() * xs.length)];
   const dia = (de: number, ate: number) => addDays(HOJE, int(de, ate));
   const cartoes: Cartao[] = Array.from({ length: int(0, 3) }, (_, k) => {
-    const fechamento = int(1, 28), vencimento = (fechamento + int(5, 12) - 1) % 28 + 1;
+    const fechamento = int(1, 31), vencimento = (fechamento + int(5, 12) - 1) % 28 + 1; // v2.66.3: até 31 (meses curtos)
     const c: Cartao = { id: `c${k}`, nome: `Cartão ${k}`, fechamento, vencimento };
     if (r() < 0.4) c.estimativa = int(5, 300) * 1000;
     return c;

@@ -61,7 +61,9 @@ test('lançar, editar, apagar, desfazer e mudar fixo: a tela sempre bate com a c
     await page.locator('.item:visible', { hasText: nome }).first().click(); await page.waitForTimeout(400);
     await page.locator('.sheet').getByRole('button', { name: /apagar/i }).first().click();
     // Desfazer logo que o aviso aparece (no Safari do CI o aviso entra animando e podia sumir antes de "parar")
-    if (desfaz) { await page.locator('.toast').getByText(/desfazer/i).click({ force: true, timeout: 8000 }); }
+    // Desfazer assim que o aviso aparece. O clique vai direto no botão (dispatchEvent): enquanto o aviso sobe animando,
+    // um toque por posição podia cair fora dele (no Safari do CI esperar ele "parar" estourava o tempo)
+    if (desfaz) { const b = page.locator('.toast').getByText(/desfazer/i); await b.waitFor({ timeout: 8000 }); await b.dispatchEvent('click'); }
     await page.waitForTimeout(500);
     expect((await dados(page)).lancamentos.some((l) => l.desc === nome), nome).toBe(desfaz);
     await conferir(page, `apagou ${nome}${desfaz ? ' e desfez' : ''}`);

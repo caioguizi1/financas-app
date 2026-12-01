@@ -1,4 +1,4 @@
-import { addDays, dateOf, monthKey, parse, today } from './dates';
+import { addDays, dateOf, daysInMonth, monthKey, parse, today } from './dates';
 import { catN } from './categories';
 import { agrupado, ocorrencias, pagamentosAgrupados, pausado, reembolsosDoFixo } from './recorrencia';
 
@@ -33,7 +33,9 @@ export function cicloDoVenc(c: Cartao, venc: ISODate): ISODate {
 export function cicloCartao(c: Cartao, compra: ISODate): ISODate {
   const d = parse(compra);
   let m = d.getMonth();
-  if (d.getDate() >= c.fechamento) m++; // depois do fechamento → próxima fatura
+  // no dia do fechamento ou depois → próxima fatura. v2.66.3: "fecha dia 31" num mês de 30 dias fecha no dia 30
+  // (e em fevereiro no 28/29) — antes, a compra do dia 30/11 num cartão que fecha 31 ficava na fatura que já tinha fechado
+  if (d.getDate() >= Math.min(c.fechamento, daysInMonth(d.getFullYear(), m))) m++;
   if (c.vencimento <= c.fechamento) m++; // vencimento cai no mês seguinte ao fechamento
   const vN = dateOf(d.getFullYear(), m, c.vencimento);
   if (!c.datas) return vN;

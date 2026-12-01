@@ -4,7 +4,7 @@ import { CAT_IN, CAT_OUT, catE, catN } from '../lib/categories';
 import { aprender, sugerir } from '../lib/smart';
 import { SmartDesc, SmartHint } from '../ui/Smart';
 import { addDays, dateOf, diaLabel, dm, mesCurto, monthKey, parse, today } from '../lib/dates';
-import { cicloCartao, cicloDoVenc, outroCiclo, vencReal } from '../lib/engine';
+import { cicloCartao, cicloDoVenc, fechaReal, outroCiclo, vencReal } from '../lib/engine';
 import { brl, uid } from '../lib/money';
 import type { Lancamento, Meio, Recorrente } from '../lib/types';
 import { closeSheet, getData, mutate, openSheet, restore, toast, withUndo } from '../store';
@@ -229,8 +229,13 @@ export function QuickAdd({ lanc, inicial }: { lanc?: Lancamento; inicial?: Parti
               <Expande className="cronograma">
                 {cartao && (
                   <div className="cr-l">
-                    <Ico n="cronograma" size={16} />Compra em {fmtData(l.data)} · {cartao.nome} fecha dia {cartao.fechamento}
-                    {' → '}<b>{parse(l.data).getDate() >= cartao.fechamento ? 'entra na fatura seguinte' : 'entra na fatura atual'}</b>, que vence {fmtData(saida(0))}
+                    {(() => { // v2.66.3: pela data real de fechamento (a do PDF, ou o dia do cadastro ajustado ao tamanho do mês)
+                      const ant = outroCiclo(cartao, ciclo0!, -1), fechouAnt = fechaReal(cartao, ant);
+                      const seguinte = !(l.fatura && l.cartaoId === cartao.id) && monthKey(fechouAnt) === monthKey(l.data) && fechouAnt <= l.data;
+                      return seguinte
+                        ? <><Ico n="cronograma" size={16} />Compra em {fmtData(l.data)} · a fatura do {cartao.nome} que vence {fmtData(vencReal(cartao, ant))} fechou em {dm(fechouAnt)}{' → '}<b>entra na seguinte</b>, que vence {fmtData(saida(0))}</>
+                        : <><Ico n="cronograma" size={16} />Compra em {fmtData(l.data)} · {cartao.nome} fecha em {dm(fechaReal(cartao, ciclo0!))}{' → '}<b>entra na fatura que vence {fmtData(saida(0))}</b></>;
+                    })()}
                   </div>
                 )}
                 {parcelas > 1 ? (
