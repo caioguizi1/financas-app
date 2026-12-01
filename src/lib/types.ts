@@ -96,7 +96,9 @@ export interface Lancamento {
    * v2.64 · Parcelado que parou antes do fim (decidido na conferência da importação): só as `ate` primeiras
    * parcelas acontecem. `motivo` e a fatura (`venc`) em que se notou ficam pro histórico.
    */
-  fimParcelas?: { ate: number; motivo: 'antecipada' | 'cancelada'; venc: ISODate };
+  fimParcelas?: { ate: number; motivo: 'antecipada' | 'cancelada'; venc: ISODate; /** v2.65: quando antecipou e quanto pagou */ em?: ISODate; pago?: number };
+  /** v2.65 · Esta é a cobrança da antecipação de outra compra (id dela) — some se a antecipação for desfeita. */
+  antecipacaoDe?: string;
   criado: number;
 }
 

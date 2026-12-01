@@ -130,6 +130,8 @@ export interface MetaFatura {
   /** Parcelas já agendadas: na próxima fatura e no total das próximas. */
   proximaFatura?: number;
   totalProximas?: number;
+  /** v2.65 · A lista "Compras parceladas — próximas faturas" do PDF, linha por linha. */
+  proximas?: Linha[];
 }
 
 const DATA_CHEIA = '(\\d{2}\\/\\d{2}\\/\\d{4})';
@@ -198,6 +200,32 @@ export function lerTextoPDF(texto: string, ref: ISODate, faturaDeBanco = false):
   return out;
 }
 
+/** v2.65 · As linhas da seção "Compras parceladas — próximas faturas" (que a leitura normal pula). */
+export function lerProximasPDF(texto: string, ref: ISODate): Linha[] {
+  const out: Linha[] = [];
+  const r = parse(ref);
+  let futura = false;
+  for (const bruta of texto.split(/\r?\n/)) {
+    let l = bruta.replace(/\s+/g, ' ').trim();
+    if (SECAO_FUTURA.test(l)) { futura = true; continue; }
+    if (SECAO_ATUAL.test(l)) futura = false;
+    while (futura && l) {
+      const m = l.match(LINHA_PDF);
+      if (!m) break;
+      l = l.slice(m[0].length).trim();
+      const desc = limparDesc(m[2] ?? '');
+      const valor = lerValor(m[3]);
+      let data = lerData(m[1], r.getFullYear());
+      if (!data || valor == null || !desc || /^\d{1,2}[/.]\d{1,2}[/.]\d{2,4}$/.test(m[1])) continue;
+      if (data > addDays(ref, 5)) data = `${+data.slice(0, 4) - 1}${data.slice(4)}`;
+      const p = detectarParcela(desc);
+      if (p.parcela) out.push({ data, desc: p.desc || desc, valor, parcela: p.parcela });
+      if (!/^\d{1,2}[/.]\d{1,2}\s/.test(l)) break;
+    }
+  }
+  return out;
+}
+
 /**
  * A mesma compra aparecendo como 1/2 e 2/2 no mesmo arquivo: a de número maior é da lista
  * "próximas faturas" (às vezes em outra coluna/página). Fica a menor.
@@ -217,8 +245,10 @@ export function lerArquivo(nome: string, texto: string, hoje: ISODate): { linhas
   if (csv.length) return { linhas: csv, meta: {} };
   const meta = lerMeta(texto);
   // o ano das compras "dd/mm" sai do fechamento da própria fatura (não de hoje)
-  const linhas = lerTextoPDF(texto, meta.fechamento ?? meta.vencimento ?? hoje, !!meta.vencimento);
-  return { linhas: semParcelaFutura(linhas), meta };
+  const ref = meta.fechamento ?? meta.vencimento ?? hoje;
+  const linhas = lerTextoPDF(texto, ref, !!meta.vencimento);
+  const proximas = meta.vencimento ? lerProximasPDF(texto, ref) : [];
+  return { linhas: semParcelaFutura(linhas), meta: proximas.length ? { ...meta, proximas } : meta };
 }
 
 // ---------------- revisão ----------------
@@ -289,7 +319,7 @@ export function preparar(D: Data, linhas: Linha[], tipo: TipoImport, cartao?: Ca
  * vira a compra inteira de n vezes cuja 1ª parcela caiu i−1 meses antes — as restantes caem nas seguintes.
  * Sem vencimento (CSV/OFX): usa a data e a regra de fechamento do cartão.
  */
-export function paraLancamentos(itens: Item[], tipo: TipoImport, cartao?: Cartao, venc?: ISODate): Lancamento[] {
+export function paraLancamentos(itens: Item[], tipo: TipoImport, cartao?: Cartao, venc?: ISODate, fim?: Map<string, EscolhaParcela>): Lancamento[] {
   const agora = Date.now();
   return itens.filter((i) => i.incluir).map((i) => {
     const saida = i.valor > 0;
@@ -299,6 +329,9 @@ export function paraLancamentos(itens: Item[], tipo: TipoImport, cartao?: Cartao
     if (i.parcela) {
       base.parcelas = i.parcela.n;
       base.valor = Math.abs(i.valor) * i.parcela.n;
+      // v2.65: o banco não lista as próximas desta compra (antecipada/cancelada): para nesta parcela
+      const e = fim?.get(i.id);
+      if (e && e !== 'depois' && e !== 'duplicada' && venc) base.fimParcelas = { ate: i.parcela.i, motivo: e, venc };
     }
     if (venc) {
       // presa à fatura do PDF (pela identidade dela): a parcela i/n começou i−1 faturas antes
@@ -488,4 +521,17 @@ export function aplicarFimParcelas(lancamentos: Lancamento[], escolhas: { id: st
     if (e.escolha === 'duplicada') return [];
     return [{ ...l, fimParcelas: { ate: e.i - 1, motivo: e.escolha as 'antecipada' | 'cancelada', venc } }];
   });
+}
+
+// ---------------- próximas faturas do banco × o que o app prevê (v2.65) ----------------
+/**
+ * Parcelas desta fatura que continuam (i < n) mas cuja próxima (i+1) NÃO está na lista "próximas faturas"
+ * do PDF — normalmente porque foi antecipada (ou a compra foi cancelada). Só quando o PDF traz a lista.
+ */
+export function proximasFaltando(itens: Item[], proximas?: Linha[]): Item[] {
+  if (!proximas?.length) return [];
+  return itens.filter((i) => i.valor > 0 && i.parcela && i.parcela.i < i.parcela.n && (i.incluir || i.motivo === 'parcela' || i.motivo === 'duplicado')
+    && !proximas.some((f) => f.parcela!.n === i.parcela!.n && f.parcela!.i === i.parcela!.i + 1
+      && Math.abs(Math.abs(f.valor) - i.valor) <= Math.max(2 * i.parcela!.n, Math.round(i.valor * 0.01))
+      && (f.data === i.data || normalizar(f.desc) === normalizar(i.desc))));
 }

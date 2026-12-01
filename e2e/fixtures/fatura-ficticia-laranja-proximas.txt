@@ -1,0 +1,11 @@
+Fatura Cartão Laranja
+Vencimento: 07/12/2026 | Fechamento: 30/11/2026
+Total da fatura R$ 502,30
+10/10 LOJA DE MOVEIS 02/05 200,00
+12/10 CURSO ONLINE 02/04 120,00
+05/11 MERCADO BOM PRECO 182,30
+Compras parceladas - próximas faturas
+10/10 LOJA DE MOVEIS 03/05 200,00
+10/10 LOJA DE MOVEIS 04/05 200,00
+10/10 LOJA DE MOVEIS 05/05 200,00
+Próximas faturas 600,00

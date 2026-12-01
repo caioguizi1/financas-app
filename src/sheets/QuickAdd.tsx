@@ -21,6 +21,7 @@ import { CatGlyph } from '../ui/CatIco';
 import { normalizar } from '../lib/smart';
 import { DIAS_SEMANA, MES_CURTO, quando, type Freq } from '../lib/recorrencia';
 import { Aviso } from '../ui/Aviso';
+import { ParcelasEmAndamento } from '../ui/Antecipar';
 
 /** `inicial`: um lançamento NOVO já preenchido (ex.: vindo do simulador). */
 export function QuickAdd({ lanc, inicial }: { lanc?: Lancamento; inicial?: Partial<Lancamento> }) {
@@ -240,6 +241,9 @@ export function QuickAdd({ lanc, inicial }: { lanc?: Lancamento; inicial?: Parti
           </AnimatePresence>
         </>
       )}
+
+      {/* v2.65: antecipar/cancelar as parcelas que faltam */}
+      {lanc && lanc.id && (lanc.parcelas ?? 1) > 1 && lanc.cartaoId && <ParcelasEmAndamento lanc={lanc} />}
 
       <div className="chips scroll" ref={datasRef} style={{ marginTop: 12 }}>
         {datas.map(([d, n]) => <Chip key={d} on={l.data === d} onClick={() => set({ data: d })}>{n}</Chip>)}

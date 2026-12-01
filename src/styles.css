@@ -1236,3 +1236,20 @@ html { touch-action: manipulation }
 .cob .hint { margin-top: 6px }
 .imp-parc { color: var(--acc-hi) }
 .cp-dup { margin-top: 8px; font-size: 13.5px; line-height: 1.4; color: var(--text); background: color-mix(in srgb, var(--warn) 12%, transparent); border: 1px solid color-mix(in srgb, var(--warn) 30%, transparent); border-radius: 12px; padding: 9px 11px }
+
+/* v2.65 · parcelas em andamento (antecipar/cancelar no lançamento) */
+.ep { background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 12px 14px; margin: 12px 0 0 }
+.ep-h { display: flex; align-items: center; gap: 8px; font-size: 14.5px }
+.ep-h svg { color: var(--acc-hi); flex: none }
+.ep-s { color: var(--mut); font-size: 13.5px; margin: 4px 0 10px 26px; line-height: 1.35 }
+.ep-b { display: flex; gap: 8px; flex-wrap: wrap }
+.ep-b .btn { flex: 1; min-width: 0; padding: 11px 10px; font-size: 14px }
+.ep-conf { display: grid; gap: 10px; font-size: 13.5px; line-height: 1.4 }
+.ep-q { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-weight: 600 }
+.ep-datas { flex-wrap: wrap; justify-content: flex-end; gap: 6px; margin: 0 }
+.ep-datas .chip { padding: 7px 10px; font-size: 13px }
+.ep-valor { display: inline-flex; align-items: baseline; gap: 4px; background: var(--card2); border: 1px solid var(--line); border-radius: 12px; padding: 8px 10px }
+.ep-valor input { width: 96px; border: 0; background: none; color: var(--text); font: 600 15px/1 inherit; text-align: right; outline: none }
+.ep-valor small { color: var(--mut) }
+.wparc[role=button] { cursor: pointer }
+.ep-datas .chip:not(.on) { background: var(--card2) }

@@ -2,7 +2,7 @@ import { AnimatePresence, m } from 'motion/react';
 import { useMemo, useState } from 'react';
 import { CAT_IN, CAT_OUT, catE, catN } from '../lib/categories';
 import { dm, mesCurto, today } from '../lib/dates';
-import { analisar, aplicarFimParcelas, comDatasDoPDF, conferirParcelas, type EscolhaParcela, encaixar, lerArquivo, marcarAdiados, paraLancamentos, preparar, type Item, type MetaFatura, type TipoImport } from '../lib/importar';
+import { analisar, aplicarFimParcelas, comDatasDoPDF, conferirParcelas, proximasFaltando, type EscolhaParcela, encaixar, lerArquivo, marcarAdiados, paraLancamentos, preparar, type Item, type MetaFatura, type TipoImport } from '../lib/importar';
 import { cicloDoVenc } from '../lib/engine';
 import type { Cartao, Data } from '../lib/types';
 import { registrar } from '../lib/importacoes';
@@ -85,7 +85,10 @@ export function ImportarSheet({ cartaoId }: { cartaoId?: string }) {
   const confParc = useMemo(() => (itens && tipo === 'fatura' && cartao && meta.vencimento
     ? conferirParcelas(comDatasDaFatura(getData(), cartao, meta), comDatasDoPDF(cartao, meta.vencimento, meta.fechamento), meta.vencimento, itens) : null), [itens, tipo, cartao, meta]);
   const escolhaDe = (p: { lanc: { id: string }; sugestao?: EscolhaParcela }) => escolhas[p.lanc.id] ?? p.sugestao;
-  const temConferencia = !!confParc && (confParc.vieram.length > 0 || confParc.naoVieram.length > 0);
+  // v2.65: parcelas que continuam mas o banco não lista em "próximas faturas" (antecipada/cancelada)
+  const faltandoProx = useMemo(() => (itens && tipo === 'fatura' ? proximasFaltando(itens, meta.proximas) : []), [itens, tipo, meta.proximas]);
+  const escolhaProx = (i: Item): EscolhaParcela => escolhas['p:' + i.id] ?? 'antecipada';
+  const temConferencia = (!!confParc && (confParc.vieram.length > 0 || confParc.naoVieram.length > 0)) || faltandoProx.length > 0;
   const incluidos = itens?.filter((i) => i.incluir) ?? [];
 
   // dias de fechamento/vencimento que a fatura informa (quando diferem do cadastro)
@@ -103,12 +106,12 @@ export function ImportarSheet({ cartaoId }: { cartaoId?: string }) {
   // como a importação se encaixa no que já existe (valores informados à mão nas faturas seguintes)
   const plano = useMemo(() => {
     if (!itens) return null;
-    const novos = paraLancamentos(itens, tipo, cartaoFinal, meta.vencimento);
+    const novos = paraLancamentos(itens, tipo, cartaoFinal, meta.vencimento, new Map(faltandoProx.filter((i) => i.incluir).map((i) => [i.id, escolhaProx(i)])));
     const D0 = getData();
     if (tipo !== 'fatura' || !cartaoFinal || !meta.vencimento) return { novos, lancamentos: [...D0.lancamentos, ...novos], reajustes: [] };
     const base = { ...D0, cartoes: D0.cartoes.map((c) => (c.id === cartaoFinal.id ? cartaoFinal : c)) };
     return { novos, ...encaixar(base, novos, cartaoFinal, meta.vencimento) };
-  }, [itens, tipo, cartaoFinal, meta.vencimento]);
+  }, [itens, tipo, cartaoFinal, meta.vencimento, faltandoProx, escolhas]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // prováveis mensalidades: o que, somado ao que já está no app, aparece 1×/mês com valor e dia estáveis em 2 meses seguidos
   const mensais = useMemo(() => {
@@ -128,7 +131,9 @@ export function ImportarSheet({ cartaoId }: { cartaoId?: string }) {
   const importar = () => {
     if (!itens) return;
     if (!plano) return;
-    const escolhasFinais = (confParc?.naoVieram ?? []).map((p) => ({ id: p.lanc.id, i: p.i, escolha: escolhaDe(p) ?? 'depois' as EscolhaParcela }));
+    const escolhasFinais = [...(confParc?.naoVieram ?? []).map((p) => ({ id: p.lanc.id, i: p.i, escolha: escolhaDe(p) ?? 'depois' as EscolhaParcela })),
+      // já no app e o banco não lista a próxima: para nesta parcela (i+1 em diante saem)
+      ...faltandoProx.filter((i) => !i.incluir && i.jaLancado).map((i) => ({ id: i.jaLancado!, i: i.parcela!.i + 1, escolha: escolhaProx(i) }))];
     const before = getData();
     const novos = plano.novos;
     mutate((d) => {
@@ -157,9 +162,10 @@ export function ImportarSheet({ cartaoId }: { cartaoId?: string }) {
         total: a?.total ?? 0, totalBanco: conf?.banco, conferida: conf ? Math.abs(conf.lido - conf.banco) <= 100 : undefined,
         ids: novos.map((l) => l.id),
         ...(escolhasFinais.some((e) => e.escolha === 'duplicada') ? { removidos: getData().lancamentos.filter((l) => escolhasFinais.some((e) => e.escolha === 'duplicada' && e.id === l.id)) } : {}),
-        ...(confParc && (confParc.vieram.length || confParc.naoVieram.length) ? { parcelas: {
+        ...(confParc && (confParc.vieram.length || confParc.naoVieram.length || faltandoProx.length) ? { parcelas: {
           vieram: confParc.vieram.length,
-          naoVieram: confParc.naoVieram.map((p) => ({ id: p.lanc.id, desc: p.lanc.desc, i: p.i, n: p.n, valor: p.valor, escolha: escolhaDe(p) ?? 'depois' })),
+          naoVieram: [...confParc.naoVieram.map((p) => ({ id: p.lanc.id, desc: p.lanc.desc, i: p.i, n: p.n, valor: p.valor, escolha: escolhaDe(p) ?? 'depois' })),
+            ...faltandoProx.map((i) => ({ id: i.jaLancado ?? i.id, desc: (i.jaLancado && getData().lancamentos.find((l) => l.id === i.jaLancado)?.desc) || i.desc, i: i.parcela!.i + 1, n: i.parcela!.n, valor: Math.abs(i.valor), escolha: escolhaProx(i) }))],
         } } : {}),
       });
     });
@@ -167,7 +173,7 @@ export function ImportarSheet({ cartaoId }: { cartaoId?: string }) {
     const adiadas = recuperaveis ? ` · ${recuperaveis} ${recuperaveis === 1 ? 'compra marcada' : 'compras marcadas'} como pulada${recuperaveis === 1 ? '' : 's'}` : '';
     const nFixos = [...virarFixo].filter((k) => mensais.has(k)).length;
     const fixosTxt = nFixos ? ` · ${nFixos} ${nFixos === 1 ? 'virou fixo' : 'viraram fixos'}` : '';
-    const nFim = escolhasFinais.filter((e) => e.escolha !== 'depois').length;
+    const nFim = escolhasFinais.filter((e) => e.escolha !== 'depois').length + faltandoProx.filter((i) => i.incluir && escolhaProx(i) !== 'depois').length;
     const nDup = escolhasFinais.filter((e) => e.escolha === 'duplicada').length;
     const fimTxt = (nFim - nDup ? ` · ${nFim - nDup} ${nFim - nDup === 1 ? 'parcelado encerrado' : 'parcelados encerrados'}` : '') + (nDup ? ` · ${nDup} ${nDup === 1 ? 'compra repetida apagada' : 'compras repetidas apagadas'}` : '');
     toast(!novos.length && !recuperaveis && temConferencia ? `Conferência salva${fimTxt}` : novos.length || nFim ? `${novos.length} lançamentos importados${adiadas}${fixosTxt}${fimTxt}` : `${recuperaveis} ${recuperaveis === 1 ? 'compra marcada' : 'compras marcadas'} como pulada${recuperaveis === 1 ? '' : 's'}`, () => restore(before));
@@ -285,7 +291,7 @@ export function ImportarSheet({ cartaoId }: { cartaoId?: string }) {
           </div>
         )}
 
-        {confParc && (confParc.vieram.length > 0 || confParc.naoVieram.length > 0 || confParc.creditos.length > 0) && (
+        {confParc && (confParc.vieram.length > 0 || confParc.naoVieram.length > 0 || confParc.creditos.length > 0 || faltandoProx.length > 0) && (
           <div className="cp">
             <div className="cp-h"><Ico n="parcelas" size={18} /><b>Conferência das parcelas</b></div>
             {confParc.vieram.length > 0 && <div className="cp-ok"><span className="cp-i ok">✓</span>{confParc.vieram.length} {confParc.vieram.length === 1 ? 'parcela veio' : 'parcelas vieram'} como o app esperava</div>}
@@ -312,6 +318,27 @@ export function ImportarSheet({ cartaoId }: { cartaoId?: string }) {
                       : esc === 'antecipada' ? `${p.faltam === 1 ? `A parcela ${p.i}/${p.n} (${brl(p.restante)}) sai do app.` : `A partir desta fatura, as ${p.faltam} parcelas que faltavam (${brl(p.restante)}) saem do app.`}${p.sugestao && !escolhas[p.lanc.id] ? ' Escolhido porque um crédito desta fatura bate com esse valor.' : ''}`
                       : esc === 'cancelada' ? `${p.faltam === 1 ? `A parcela ${p.i}/${p.n} sai do app` : `A partir desta fatura, as ${p.faltam} parcelas que faltavam saem do app`}; as já pagas ficam no histórico.`
                       : esc === 'depois' ? (p.gemea && p.mesmaData ? 'As duas continuam no app.' : 'Continua prevista: o app espera de novo na próxima fatura.') : 'Sem escolha, continua prevista.'}</div>
+                  </div>
+                );
+              })}
+            </>}
+            {faltandoProx.length > 0 && <>
+              <div className="cp-sub">Próximas faturas</div>
+              <div className="cp-warn"><span className="cp-i warn">!</span>{faltandoProx.length === 1 ? 'O banco não lista 1 parcela que o app prevê' : `O banco não lista ${faltandoProx.length} parcelas que o app prevê`}</div>
+              {faltandoProx.map((i) => {
+                const esc = escolhaProx(i);
+                const prox = i.parcela!.i + 1, n = i.parcela!.n;
+                const noApp = i.jaLancado ? getData().lancamentos.find((l) => l.id === i.jaLancado) : undefined;
+                const nome = noApp?.desc ? nomeExib(noApp.desc) : nomeExib(i.desc);
+                const parc = Math.abs(i.valor), faltam = n - i.parcela!.i;
+                return (
+                  <div key={i.id} className="cp-row cp-prox">
+                    <div className="cp-row-t"><span>{nome} <span className="cp-tag">{prox}/{n}</span></span><b className="num">{brl(parc)}</b></div>
+                    <div className="dim hint cp-nota">{faltam === 1 ? `O app ainda prevê a última (${brl(parc)})` : `O app ainda prevê ${faltam} (${brl(parc * faltam)})`}, mas a {prox}/{n} não está em "próximas faturas" do PDF.</div>
+                    <div className="cp-chips" role="radiogroup" aria-label={`O que houve com ${i.desc} ${prox}/${n}`}>
+                      {([['antecipada', 'Antecipei/quitei'], ['cancelada', 'Foi cancelada'], ['depois', 'Vem depois']] as const).map(([k, r]) => <Chip key={k} on={esc === k} onClick={() => setEscolhas((s) => ({ ...s, ['p:' + i.id]: k }))}>{r}</Chip>)}
+                    </div>
+                    <div className="dim hint cp-nota">{esc === 'depois' ? 'Continua prevista.' : `${prox === n ? `A parcela ${prox}/${n} sai` : `Da ${prox}/${n} à ${n}/${n} saem`} da previsão${esc === 'antecipada' ? ' (o banco já tirou da lista)' : ''}.`}</div>
                   </div>
                 );
               })}
@@ -359,7 +386,7 @@ export function ImportarSheet({ cartaoId }: { cartaoId?: string }) {
       <div className="sl-foot">
         {/* v2.64.1: reimportar só pra conferir as parcelas (nada novo) também salva */}
         <Button disabled={!incluidos.length && !recuperaveis && !temConferencia} onClick={importar}>
-          {incluidos.length ? `Importar ${incluidos.length} lançamentos` : recuperaveis ? `Marcar ${recuperaveis} ${recuperaveis === 1 ? 'compra pulada' : 'compras puladas'}` : 'Salvar conferência'}
+          {incluidos.length ? `Importar ${incluidos.length} ${incluidos.length === 1 ? 'lançamento' : 'lançamentos'}` : recuperaveis ? `Marcar ${recuperaveis} ${recuperaveis === 1 ? 'compra pulada' : 'compras puladas'}` : 'Salvar conferência'}
         </Button>
       </div>
     </div>

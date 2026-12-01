@@ -1,3 +1,4 @@
+import { QuickAdd } from './QuickAdd';
 import { animate, AnimatePresence, m, useMotionValue, type PanInfo } from 'motion/react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { catN } from '../lib/categories';
@@ -301,7 +302,7 @@ function Detalhes({ c }: { c: Cartao }) {
           <div className="lab">Parcelas em aberto</div>
           <div className="list">
             {v.parcelas.map((p) => (
-              <div key={p.lanc.id} className="wparc">
+              <div key={p.lanc.id} className="wparc" role="button" tabIndex={0} aria-label={`Abrir ${p.lanc.desc ? nomeExib(p.lanc.desc) : catN(p.lanc.cat)}`} onClick={() => openSheet(<QuickAdd lanc={p.lanc} />)}>
                 <div className="m"><div className="t">{p.lanc.desc ? nomeExib(p.lanc.desc) : catN(p.lanc.cat)}</div><div className="s">{p.pagas}/{p.total} · até {fmt(p.ultima)}</div></div>
                 <div className="r"><b className="num">{brl(p.valorParcela)}</b><span className="dim small">faltam {brl(p.restante)}</span></div>
               </div>
