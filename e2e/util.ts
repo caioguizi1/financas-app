@@ -149,8 +149,12 @@ export const contrasteBaixo = (page: Page) => page.evaluate(() => {
     let op = 1; for (let a: Element | null = el; a; a = a.parentElement) op *= Number(getComputedStyle(a).opacity);
     if (op < 0.99) continue; // em animação
     const fg0 = parse(cs.color)[0]; if (!fg0) continue;
-    const bg = fundo(el), fg = over(fg0, bg);
-    const L1 = lum(fg), L2 = lum(bg), ratio = (Math.max(L1, L2) + 0.05) / (Math.min(L1, L2) + 0.05);
+    // v2.68: texto em degradê (background-clip: text, cor transparente) → vale a PIOR cor do degradê sobre o fundo de trás
+    const clip = cs.backgroundClip === 'text' || (cs as CSSStyleDeclaration & { webkitBackgroundClip?: string }).webkitBackgroundClip === 'text';
+    const stops = clip && fg0[3] === 0 ? parse(cs.backgroundImage) : [];
+    const bg = stops.length ? fundo(el.parentElement ?? el) : fundo(el);
+    const contra = (c: C) => { const f = over(c, bg); const L1 = lum(f), L2 = lum(bg); return (Math.max(L1, L2) + 0.05) / (Math.min(L1, L2) + 0.05); };
+    const ratio = stops.length ? Math.min(...stops.map(contra)) : contra(fg0);
     const px = parseFloat(cs.fontSize), grande = px >= 24 || (px >= 18.66 && Number(cs.fontWeight) >= 700);
     if (ratio < (grande ? 3 : 4.5)) out.push(`${ratio.toFixed(2)}:1 · ${px}px · "${txt.slice(0, 28)}" · ${typeof el.className === 'string' ? el.className.split(' ')[0] : el.tagName} · cor ${cs.color}`);
   }

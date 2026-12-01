@@ -1,3 +1,7 @@
+import { Ico } from '../ui/Ico';
+import { Aviso } from '../ui/Aviso';
+import { exportar } from '../screens/backup';
+import { ondeFicamOsDados } from '../lib/armazenamento';
 import { useState } from 'react';
 import { addDays, dm, today } from '../lib/dates';
 
@@ -85,6 +89,20 @@ export function AjustarSaldo() {
       )}
       <Keypad value={v} onChange={setV} />
       <div className="actions"><Button onClick={salvar}>Atualizar saldo</Button></div>
+    </>
+  );
+}
+
+/** v2.68 · Onde ficam os dados, conforme o aparelho (iPhone, Android, computador). */
+export function OndeFicamSheet() {
+  const o = ondeFicamOsDados();
+  return (
+    <>
+      <SheetHeader title="Onde ficam seus dados" />
+      <div className="of-res"><Ico n="aparelho" size={20} /><b>{o.resumo}</b></div>
+      <ul className="of-lista">{o.itens.map((t) => <li key={t}>{t}</li>)}</ul>
+      {o.dica && <Aviso nivel="atencao" style={{ marginTop: 12 }}>{o.dica}</Aviso>}
+      <div className="actions"><Button onClick={() => { closeSheet(); exportar(); }}>Exportar backup agora</Button></div>
     </>
   );
 }

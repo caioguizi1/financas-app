@@ -3,6 +3,7 @@ import { MontadaVisivel } from './ui/Lista';
 import { memo, useEffect, useRef, useState } from 'react';
 import { Home } from './screens/Home';
 import { Onboarding } from './screens/Onboarding';
+import { PreviaBoasVindas } from './ui/BoasVindas';
 import { Ajustes, Extrato, Fixos } from './screens/Others';
 import { QuickAdd } from './sheets/QuickAdd';
 import { avisoMigracao, getData, openSheet, toast, useData, useUI, type Tab } from './store';
@@ -108,6 +109,7 @@ export default function App() {
             </m.div>
           )}
         </AnimatePresence>
+        <PreviaBoasVindas />
         <SheetHost />
         <Toasts />
       </div>

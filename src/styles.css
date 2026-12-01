@@ -1283,3 +1283,91 @@ html { touch-action: manipulation }
 .prev-lab { font-size: 12.5px; font-weight: 650; color: var(--dim); text-transform: uppercase; letter-spacing: .06em; padding: 18px 4px 0 }
 .prev-lab + * > :first-child > .day:first-child, .prev-lab + * > div:first-child .day { padding-top: 8px }
 @media (prefers-reduced-motion: reduce) { .prev-corpo, .prev.on .prev-corpo, .prev-chev { transition: none } }
+
+/* ===== v2.68 · boas-vindas: folha na correnteza =====
+   Laços só em transform/opacity de elementos HTML (GPU). O contorno é desenhado uma vez (stroke-dashoffset). */
+.bv { flex: 1; display: flex; flex-direction: column; justify-content: flex-end; padding-bottom: 6px;
+  --bv-tinta: color-mix(in srgb, var(--text) 86%, transparent);
+  --bv-folha: color-mix(in srgb, var(--in) 34%, var(--card));
+  --bv-folha2: color-mix(in srgb, var(--in) 70%, var(--card)); }
+.bv-cena { position: relative; flex: 1; min-height: 210px; max-height: 420px; margin: 0 -22px 14px; overflow: hidden; contain: layout paint }
+.bv-brilho { position: absolute; inset: 18% 14% -2%; border-radius: 50%; background: radial-gradient(closest-side, color-mix(in srgb, var(--acc) 30%, transparent), transparent 72%);
+  filter: blur(8px); opacity: .85; animation: bv-respira 7s ease-in-out infinite }
+[data-theme='light'] .bv-brilho { background: radial-gradient(closest-side, color-mix(in srgb, var(--acc) 16%, transparent), transparent 72%) }
+.bv-rio { position: absolute; left: 0; right: 0; top: 60%; height: 110px; transform: translateY(-38%) }
+.bv-onda { position: absolute; left: 0; width: 200%; height: 46px; will-change: transform; animation: bv-corre 9s linear infinite }
+.bv-onda path { fill: none; stroke-linecap: round; vector-effect: non-scaling-stroke }
+.bv-onda.o1 { top: 10px } .bv-onda.o1 path { stroke: color-mix(in srgb, var(--acc-hi) 55%, transparent); stroke-width: 2.2; stroke-dasharray: 26 14 }
+.bv-onda.o2 { top: 36px; animation-duration: 13s; opacity: .8 } .bv-onda.o2 path { stroke: color-mix(in srgb, var(--in) 50%, transparent); stroke-width: 1.8; stroke-dasharray: 2 10 }
+.bv-onda.o3 { top: 62px; animation-duration: 17s; opacity: .55 } .bv-onda.o3 path { stroke: color-mix(in srgb, var(--acc-hi) 40%, transparent); stroke-width: 1.4 }
+.bv-voo { position: absolute; left: 50%; top: 54%; width: 0; height: 0; will-change: transform; animation: bv-voo 7.5s ease-in-out infinite }
+.bv-folha { position: absolute; width: 240px; height: 125px; left: -126px; top: -70px; will-change: transform; animation: bv-gira 7.5s ease-in-out infinite }
+.bv-tremor { width: 100%; height: 100%; transform-origin: 24% 58%; animation: bv-tremor 1.6s ease-in-out infinite }
+.bv-folha-svg { width: 100%; height: 100%; overflow: visible }
+.bv-folha-svg path { fill: none; stroke: var(--bv-tinta); stroke-linecap: round; stroke-linejoin: round }
+.bv-folha-svg .bv-limbo { fill: var(--bv-folha); stroke: none }
+.bv-folha-svg .bv-contorno { stroke-width: 2.4; stroke-dasharray: 1; stroke-dashoffset: 1; animation: bv-desenha 1.3s cubic-bezier(.6, .1, .3, 1) .15s forwards }
+.bv-folha-svg .bv-contorno2 { stroke-width: 1.1; opacity: 0; animation: bv-surge .5s ease 1.2s forwards }
+.bv-folha-svg .bv-nervura { stroke: var(--bv-folha2); stroke-width: 2; opacity: 0; animation: bv-surge .5s ease .9s forwards }
+.bv-folha-svg .bv-veias { stroke: var(--bv-folha2); stroke-width: 1.4; opacity: 0; animation: bv-surge .6s ease 1.05s forwards }
+.bv-folha-svg .bv-hach { stroke: color-mix(in srgb, var(--in) 45%, transparent); stroke-width: 1.2; opacity: 0; animation: bv-surge .6s ease 1.3s forwards }
+.bv-folha-svg .bv-cabo { stroke-width: 2.2 }
+/* riscos de movimento atrás da folha */
+.bv-risco { position: absolute; width: 56px; height: 14px; left: 16px; overflow: visible; opacity: 0; will-change: transform, opacity; animation: bv-risco 1.8s ease-out infinite }
+.bv-risco path { fill: none; stroke: var(--bv-tinta); stroke-width: 2; stroke-linecap: round }
+.bv-risco.r0 { top: 32px } .bv-risco.r1 { top: 58px; left: 2px; animation-delay: .45s } .bv-risco.r2 { top: 84px; left: 22px; animation-delay: .9s; width: 42px }
+/* brotos: pequenos "+" que sobem — prosperidade */
+.bv-brota { position: absolute; width: 12px; height: 12px; opacity: 0; will-change: transform, opacity; animation: bv-brota 5.5s ease-out infinite }
+.bv-brota svg { width: 100%; height: 100%; overflow: visible }
+.bv-brota path { stroke: var(--in); stroke-width: 2; stroke-linecap: round; fill: none }
+.bv-brota.b0 { left: 64%; top: 30% } .bv-brota.b1 { left: 30%; top: 62%; animation-delay: 1.4s; width: 9px; height: 9px }
+.bv-brota.b2 { left: 78%; top: 58%; animation-delay: 2.8s } .bv-brota.b3 { left: 20%; top: 26%; animation-delay: 4.1s; width: 8px; height: 8px }
+/* textos */
+.bv-t { font-size: clamp(27px, 8vw, 33px); font-weight: 750; letter-spacing: -0.035em; line-height: 1.1; margin: 0 0 12px; text-wrap: balance; animation: bv-sobe .6s cubic-bezier(.2, .8, .2, 1) .35s backwards }
+.bv-t span { background: linear-gradient(100deg, var(--acc-hi), var(--in)); -webkit-background-clip: text; background-clip: text; color: transparent }
+.bv-p { color: var(--mut); font-size: 15.5px; line-height: 1.5; margin: 0 0 16px; text-wrap: pretty; animation: bv-sobe .6s cubic-bezier(.2, .8, .2, 1) .5s backwards }
+.bv-pilares { list-style: none; display: flex; gap: 8px; padding: 0; margin: 0 0 16px; flex-wrap: wrap; animation: bv-sobe .6s cubic-bezier(.2, .8, .2, 1) .62s backwards }
+.bv-pilares li { font-size: 13px; font-weight: 600; padding: 7px 12px; border-radius: 999px; background: var(--card2); border: 1px solid var(--line); display: flex; align-items: center; gap: 6px }
+.bv-pilares li::before { content: ''; width: 6px; height: 6px; border-radius: 50%; background: var(--in) }
+.bv-pilares li:nth-child(2)::before { background: var(--acc-hi) }
+.bv-pilares li:nth-child(3)::before { background: var(--fp-4, #c98500) }
+.bv-priv { display: flex; align-items: center; gap: 8px; color: var(--dim); font-size: 13px; margin: 0; animation: bv-sobe .6s cubic-bezier(.2, .8, .2, 1) .74s backwards }
+.bv-priv svg { width: 17px; height: 17px; flex: none; fill: none; stroke: var(--in); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round }
+/* prévia aberta pelos Ajustes (por cima de tudo) */
+.bv-previa { position: fixed; inset: 0; z-index: 90; background: var(--bg); overflow-y: auto; animation: bv-surge .22s ease }
+.bv-previa .head { justify-content: center }
+.bv-tag { font-size: 12px; font-weight: 650; color: var(--mut); background: var(--card2); border: 1px solid var(--line); padding: 5px 10px; border-radius: 999px }
+html.bv-previa-on body { overflow: hidden }
+
+@keyframes bv-corre { to { transform: translateX(-50%) } }
+@keyframes bv-voo { 0%, 100% { transform: translate(-28px, 6px) } 25% { transform: translate(4px, -20px) } 50% { transform: translate(30px, -4px) } 75% { transform: translate(-4px, 16px) } }
+@keyframes bv-gira { 0%, 100% { transform: rotate(-11deg) } 25% { transform: rotate(4deg) } 50% { transform: rotate(12deg) } 75% { transform: rotate(-4deg) } }
+@keyframes bv-tremor { 0%, 100% { transform: scaleY(1) skewX(0deg) } 50% { transform: scaleY(.93) skewX(-3deg) } }
+@keyframes bv-risco { 0% { opacity: 0; transform: translateX(10px) scaleX(.6) } 25% { opacity: .9 } 100% { opacity: 0; transform: translateX(-30px) scaleX(1.1) } }
+@keyframes bv-brota { 0% { opacity: 0; transform: translateY(8px) scale(.6) rotate(0deg) } 20% { opacity: .9 } 100% { opacity: 0; transform: translateY(-46px) scale(1) rotate(90deg) } }
+@keyframes bv-respira { 0%, 100% { opacity: .65; transform: scale(.96) } 50% { opacity: 1; transform: scale(1.04) } }
+@keyframes bv-desenha { to { stroke-dashoffset: 0 } }
+@keyframes bv-surge { to { opacity: 1 } }
+@keyframes bv-sobe { from { opacity: 0; transform: translateY(10px) } }
+@media (prefers-reduced-motion: reduce) {
+  .bv *, .bv-previa { animation: none !important }
+  .bv-folha-svg .bv-contorno { stroke-dashoffset: 0 }
+  .bv-folha-svg .bv-contorno2, .bv-folha-svg .bv-nervura, .bv-folha-svg .bv-veias, .bv-folha-svg .bv-hach { opacity: 1 }
+  .bv-risco { opacity: .5; transform: translateX(-8px) }
+  .bv-brota { display: none }
+}
+
+/* v2.68 · onde ficam os dados */
+.of-res { display: flex; align-items: center; gap: 10px; margin: 10px 0 6px; font-size: 15.5px }
+.of-res svg { color: var(--acc-hi); flex: none }
+.of-lista { margin: 8px 0 0; padding-left: 18px; color: var(--mut); font-size: 14.5px; line-height: 1.5; display: grid; gap: 8px }
+.of-lista li::marker { color: var(--acc-hi) }
+/* celular pequeno (SE/mini): cena menor e textos um pouco mais compactos — o "Começar" cabe sem rolar */
+@media (max-height: 700px) {
+  .bv-cena { min-height: 130px; margin-bottom: 8px }
+  .bv-folha { transform: scale(.78) } .bv-folha { animation-name: bv-gira-p }
+  .bv-t { font-size: 25px; margin-bottom: 8px }
+  .bv-p { font-size: 14.5px; line-height: 1.42; margin-bottom: 12px }
+  .bv-pilares { margin-bottom: 10px; gap: 6px } .bv-pilares li { padding: 5px 10px; font-size: 12.5px }
+}
+@keyframes bv-gira-p { 0%, 100% { transform: scale(.78) rotate(-11deg) } 25% { transform: scale(.78) rotate(4deg) } 50% { transform: scale(.78) rotate(12deg) } 75% { transform: scale(.78) rotate(-4deg) } }

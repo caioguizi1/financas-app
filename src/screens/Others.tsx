@@ -16,7 +16,9 @@ import { useAosPoucos } from '../ui/useAosPoucos';
 import { openSheet, resetData, useData, useUI } from '../store';
 import { EditCartao } from '../sheets/EditCartao';
 import { EditRec } from '../sheets/EditRec';
-import { AjustarSaldo, EditNome } from '../sheets/Misc';
+import { AjustarSaldo, EditNome, OndeFicamSheet } from '../sheets/Misc';
+import { ondeFicamOsDados } from '../lib/armazenamento';
+import { abrirPreviaBoasVindas } from '../ui/BoasVindas';
 import { Button, Chip, Segmented } from '../ui/Controls';
 import { catN } from '../lib/categories';
 import { getTema, setTema, type Tema } from '../lib/tema';
@@ -307,6 +309,10 @@ export function Ajustes() {
       </div>
       <h2>Seus dados</h2>
       <div className="mut small" style={{ margin: '-4px 2px 10px' }}>Tudo fica salvo só neste aparelho. Faça backup de vez em quando.</div>
+      <Lista className="list" >
+        <Row ico={<Ico n="aparelho" size={20} />} t="Onde ficam seus dados" s={ondeFicamOsDados().resumo} onClick={() => openSheet(<OndeFicamSheet />)} />
+      </Lista>
+      <div style={{ height: 10 }} />
       {lembrarBackup(D) && <Aviso nivel="atencao" style={{ marginBottom: 10 }}>{D.backupEm ? <>Seu último backup foi há <b>{diasSemBackup(D.backupEm)} dias</b>.</> : <>Você ainda não fez nenhum backup.</>} Se o iPhone for trocado ou o app apagado, os dados vão junto. Leva 10 segundos: toque em <b>Exportar backup</b> e salve no iCloud.</Aviso>}
       <Lista className="list">
         <Row ico={<Ico n="exportar" size={20} />} t="Exportar backup" s={D.backupEm ? `Último: ${diasSemBackup(D.backupEm) === 0 ? 'hoje' : diasSemBackup(D.backupEm) === 1 ? 'ontem' : `há ${diasSemBackup(D.backupEm)} dias`} · salve no Arquivos/iCloud` : 'Nunca feito · salve no Arquivos/iCloud'} onClick={exportar} />
@@ -315,6 +321,9 @@ export function Ajustes() {
       <Button kind="danger" style={{ marginTop: 22 }} onClick={() => { if (!confirm) return setConfirm(true); resetData(); useUI.getState().setTab('home'); }}>
         {confirm ? 'Toque de novo pra apagar TUDO' : 'Apagar tudo e recomeçar'}
       </Button>
+      <Lista className="list" >
+        <Row ico={<Ico n="folha" size={20} />} t="Ver a tela de boas-vindas" s="O que quem começa a usar o Fluxo vê primeiro" onClick={abrirPreviaBoasVindas} />
+      </Lista>
       <div className="footnote">Fluxo · v{__APP_VERSION__}</div>
     </>
   );

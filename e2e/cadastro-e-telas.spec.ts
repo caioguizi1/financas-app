@@ -71,7 +71,7 @@ for (const [nome, w, h, tema, emoji] of [['iPhone claro', 390, 844, 'light', fal
           const c = e.getBoundingClientRect(); const top = document.elementFromPoint(c.left + c.width / 2, c.top + Math.min(c.height / 2, 20));
           if (top && !e.contains(top) && !top.contains(e)) return false; // escondido atrás de outro (ex.: ações do deslize)
           const r = e.getBoundingClientRect(); const txt = (e.innerText || '').toLowerCase();
-          return r.width > 0 && r.height > 0 && r.left >= -1 && r.right <= innerWidth + 1 && !e.closest('.sheet') && !/apagar|excluir|zerar|limpar|sair|importar|exportar|restaurar|backup/.test(txt);
+          return r.width > 0 && r.height > 0 && r.left >= -1 && r.right <= innerWidth + 1 && !e.closest('.sheet') && !/boas-vindas|apagar|excluir|zerar|limpar|sair|importar|exportar|restaurar|backup/.test(txt);
         });
         s.forEach((e, i) => e.setAttribute('data-e2e', String(i)));
         return s.length;

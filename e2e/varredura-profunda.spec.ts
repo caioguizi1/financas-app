@@ -8,7 +8,7 @@ import { abrir, contrasteBaixo, iconesForaDoCentro, problemasNaTela } from './ut
  * uma: texto quebrado/NaN, vazamento, ícone fora do centro, contraste e erro no console. Dados fictícios.
  * Não toca em nada que apague, zere, importe, exporte ou saia.
  */
-const PROIBIDO = /apagar|excluir|zerar|limpar|sair|importar|exportar|restaurar|backup|desfazer|cancelar mudan|confirmar|salvar|apagar tudo|começar do zero|tema|ícones|emoji|claro|escuro|sistema|abrir sempre/i;
+const PROIBIDO = /boas-vindas|apagar|excluir|zerar|limpar|sair|importar|exportar|restaurar|backup|desfazer|cancelar mudan|confirmar|salvar|apagar tudo|começar do zero|tema|ícones|emoji|claro|escuro|sistema|abrir sempre/i;
 
 const dadosRicos = () => {
   const D = realista();

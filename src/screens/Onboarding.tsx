@@ -8,10 +8,11 @@ import { getData, mutate, openSheet, useData } from '../store';
 import { EditCartao } from '../sheets/EditCartao';
 import { EditRec } from '../sheets/EditRec';
 import { Button, Chip, DayGrid } from '../ui/Controls';
-import { IBack, ICheck, IChevron, ITrend } from '../ui/Icons';
+import { IBack, ICheck, IChevron } from '../ui/Icons';
 import { RecItem } from '../ui/Items';
 import { AmountDisplay, AnimatedBRL, Keypad } from '../ui/Money';
 import { importar } from './backup';
+import { BoasVindas } from '../ui/BoasVindas';
 import { spring } from '../ui/motion';
 import { CartaoMini } from '../ui/Ico';
 
@@ -72,13 +73,7 @@ export function Onboarding() {
 
   switch (step) {
     case 'welcome':
-      body = (
-        <div className="welcome">
-          <m.div className="logo" initial={{ scale: 0.6, rotate: -12, opacity: 0 }} animate={{ scale: 1, rotate: 0, opacity: 1 }} transition={{ ...spring, delay: 0.1 }}><ITrend /></m.div>
-          <div className="q" style={{ marginTop: 0 }}>Seu dinheiro,<br />daqui pra frente.</div>
-          <div className="h">Em menos de 2 minutos eu monto o seu mapa: quanto entra, quanto sai e quanto sobra em cada dia dos próximos meses.</div>
-        </div>
-      );
+      body = <BoasVindas />; // v2.68: folha na correnteza + as frases do Fluxo
       foot = <><Button onClick={() => next()}>Começar</Button><Button kind="link" onClick={importar}>Já tenho um backup · restaurar</Button></>;
       break;
     case 'nome':
