@@ -23,7 +23,7 @@ async function conferir(page: Page, passo: string) {
 }
 
 test('lançar, editar, apagar, desfazer e mudar fixo: a tela sempre bate com a conta', { tag: '@safari' }, async ({ page }) => {
-  test.setTimeout(240_000);
+  test.setTimeout(420_000); // Safari no CI é ~4× mais lento
   const erros = await abrir(page, realista());
   await conferir(page, 'início');
 
@@ -59,8 +59,10 @@ test('lançar, editar, apagar, desfazer e mudar fixo: a tela sempre bate com a c
   for (const [nome, desfaz] of [['Café', true], ['Padaria', false]] as const) {
     await aba(page, 'Extrato');
     await page.locator('.item:visible', { hasText: nome }).first().click(); await page.waitForTimeout(400);
-    await page.locator('.sheet').getByRole('button', { name: /apagar/i }).first().click(); await page.waitForTimeout(500);
-    if (desfaz) { await page.locator('.toast').getByText(/desfazer/i).click(); await page.waitForTimeout(400); }
+    await page.locator('.sheet').getByRole('button', { name: /apagar/i }).first().click();
+    // Desfazer logo que o aviso aparece (no Safari do CI o aviso entra animando e podia sumir antes de "parar")
+    if (desfaz) { await page.locator('.toast').getByText(/desfazer/i).click({ force: true, timeout: 8000 }); }
+    await page.waitForTimeout(500);
     expect((await dados(page)).lancamentos.some((l) => l.desc === nome), nome).toBe(desfaz);
     await conferir(page, `apagou ${nome}${desfaz ? ' e desfez' : ''}`);
   }

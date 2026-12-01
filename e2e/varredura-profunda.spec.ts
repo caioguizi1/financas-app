@@ -39,7 +39,7 @@ async function marcar(page: Page, escopo: string) {
 }
 
 for (const tema of ['light', 'dark'] as const) for (const aba of ['Início', 'Extrato', 'Fixos', 'Ajustes']) {
-  test(`varredura profunda · ${aba} · tema ${tema === 'light' ? 'claro' : 'escuro'}`, { tag: tema === 'light' && aba === 'Início' ? '@safari' : [] }, async ({ page }, info) => {
+  test(`varredura profunda · ${aba} · tema ${tema === 'light' ? 'claro' : 'escuro'}`, { tag: [] } /* v2.66.2: fora do Safari no CI (12 min só nela); o Safari já tem a varredura de cadastro-e-telas */, async ({ page }, info) => {
     test.setTimeout(720_000); // abre e reabre cada caminho; numa máquina carregada passa de 8 min
     await page.emulateMedia({ colorScheme: tema });
     const erros = await abrir(page, dadosRicos());
