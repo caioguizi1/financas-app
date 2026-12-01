@@ -27,7 +27,7 @@ import { AnimatedBRL } from '../ui/Money';
 import { springSnappy } from '../ui/motion';
 import { CatTile } from '../ui/CatIco';
 import { Ico } from '../ui/Ico';
-import { nomeExib } from '../ui/nome';
+import { nomeEv } from '../ui/nome';
 
 export function Home() {
   const D = useData();
@@ -122,12 +122,12 @@ export function Home() {
           <AnimatePresence presenceAffectsLayout={false} mode="wait" initial={false}>
             {sp && !arrastando && spEvs.length > 0 ? (
               <m.button key={`ver-${sp.d}`} className="sub-ver" onClick={() => openSheet(<DiaSheet d={sp.d} />)} initial={{ opacity: 0, y: 4 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -4 }} transition={{ duration: 0.12 }}>
-                <span className="sub-ver-t">{spEvs.map((e) => `${nomeExib(e.desc)} ${brl(e.valor, true)}`).join(' · ')}</span>
+                <span className="sub-ver-t">{spEvs.map((e) => `${nomeEv(e)} ${brl(e.valor, true)}`).join(' · ')}</span>
                 <span className="sub-ver-b">Ver tudo<Ico n="avancar" size={14} /></span>
               </m.button>
             ) : (
             <m.span key={sp ? sp.d : 'hint'} initial={{ opacity: 0, y: 4 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -4 }} transition={{ duration: 0.12 }}>
-              {sp ? (spEvs.length ? spEvs.map((e) => `${nomeExib(e.desc)} ${brl(e.valor, true)}`).join(' · ') : 'Sem movimentação neste dia') : vm.pendV ? `${brl(vm.pendV, true)} ainda hoje · arraste no gráfico pra ver qualquer dia` : 'Toque e arraste no gráfico pra ver qualquer dia'}
+              {sp ? (spEvs.length ? spEvs.map((e) => `${nomeEv(e)} ${brl(e.valor, true)}`).join(' · ') : 'Sem movimentação neste dia') : vm.pendV ? `${brl(vm.pendV, true)} ainda hoje · arraste no gráfico pra ver qualquer dia` : 'Toque e arraste no gráfico pra ver qualquer dia'}
             </m.span>
             )}
           </AnimatePresence>

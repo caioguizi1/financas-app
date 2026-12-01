@@ -16,7 +16,14 @@ const subs = new Set<() => void>();
 let sempre = ler(KEY_SEMPRE);
 let oculto = sempre || ler(KEY);
 
-export const valoresOcultos = () => oculto;
+let forcarVisivel = 0;
+export const valoresOcultos = () => oculto && !forcarVisivel;
+/**
+ * v2.66 · Calcula com os valores à mostra (pra guardar em cache uma vez só) — depois `mascarar` esconde.
+ * Assim o olho não refaz as contas das dicas: só troca o texto.
+ */
+export function semOcultar<T>(f: () => T): T { forcarVisivel++; try { return f(); } finally { forcarVisivel--; } }
+export const mascarar = (s: string) => s.replace(/([−+-]?)R\$[\s\u00a0]?\d[\d.]*,\d{2}/g, '$1R$ •••••');
 export const abrirSempreOculto = () => sempre;
 export function setValoresOcultos(v: boolean) {
   oculto = v;
@@ -29,5 +36,5 @@ export function setAbrirSempreOculto(v: boolean) {
   if (v && !oculto) setValoresOcultos(true); else subs.forEach((f) => f());
 }
 const assinar = (f: () => void) => { subs.add(f); return () => { subs.delete(f); }; };
-export const useValoresOcultos = () => useSyncExternalStore(assinar, valoresOcultos);
+export const useValoresOcultos = () => useSyncExternalStore(assinar, () => oculto);
 export const useAbrirSempreOculto = () => useSyncExternalStore(assinar, abrirSempreOculto);

@@ -24,7 +24,7 @@ import { ImportarSheet } from './Importar';
 import { Ico } from '../ui/Ico';
 import { Aviso } from '../ui/Aviso';
 import { CatGlyph } from '../ui/CatIco';
-import { nomeExib } from '../ui/nome';
+import { nomeEv, nomeExib } from '../ui/nome';
 
 const fmt = (iso: string) => `${dm(iso)}/${iso.slice(2, 4)}`;
 
@@ -281,7 +281,7 @@ function Detalhes({ c }: { c: Cartao }) {
                     <Expande className="wcat-list">
                       {itens.map((e) => (
                         <div key={`${e.ref}${e.desc}`} className="wcat-it">
-                          <span className="t"><CatGlyph cat={e.cat} ico={e.ico} /><span className="m-col"><span className="m-n">{nomeExib(e.desc)}</span>{e.adiado && <span className="tag tag-l" title="Compra pulada (Pula Compra): paga nesta fatura">PULADA</span>}</span></span>
+                          <span className="t"><CatGlyph cat={e.cat} ico={e.ico} /><span className="m-col"><span className="m-n">{nomeEv(e)}</span>{e.adiado && <span className="tag tag-l" title="Compra pulada (Pula Compra): paga nesta fatura">PULADA</span>}</span></span>
                           <span className="num">{brl(-e.valor)}</span>
                         </div>
                       ))}
@@ -303,7 +303,7 @@ function Detalhes({ c }: { c: Cartao }) {
           <div className="list">
             {v.parcelas.map((p) => (
               <div key={p.lanc.id} className="wparc" role="button" tabIndex={0} aria-label={`Abrir ${p.lanc.desc ? nomeExib(p.lanc.desc) : catN(p.lanc.cat)}`} onClick={() => openSheet(<QuickAdd lanc={p.lanc} />)}>
-                <div className="m"><div className="t">{p.lanc.desc ? nomeExib(p.lanc.desc) : catN(p.lanc.cat)}</div><div className="s">{p.pagas}/{p.total} · até {fmt(p.ultima)}</div></div>
+                <div className="m"><div className="t">{p.lanc.desc ? nomeExib(p.lanc.desc) : catN(p.lanc.cat)}</div><div className="s">{p.pagas} de {p.total} pagas · até {fmt(p.ultima)}</div></div>
                 <div className="r"><b className="num">{brl(p.valorParcela)}</b><span className="dim small">faltam {brl(p.restante)}</span></div>
               </div>
             ))}

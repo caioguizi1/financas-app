@@ -1,6 +1,6 @@
 import { m } from 'motion/react';
 import { useMemo } from 'react';
-import { useValoresOcultos } from '../lib/oculto';
+import { mascarar, semOcultar, useValoresOcultos } from '../lib/oculto';
 import { Lista } from './Lista';
 import { mesCurto, today } from '../lib/dates';
 import { fixoDoLancamento, gerarInsights, type Insight } from '../lib/insights';
@@ -29,7 +29,9 @@ export function InsightsStrip() {
   const D = useData();
   const t = today();
   const oculto = useValoresOcultos();
-  const lista = useMemo(() => gerarInsights(D, t), [D, t, oculto]); // eslint-disable-line react-hooks/exhaustive-deps
+  // v2.66: as contas das dicas não dependem do olho — calcula uma vez com os valores à mostra e só mascara o texto
+  const bruta = useMemo(() => semOcultar(() => gerarInsights(D, t)), [D, t]);
+  const lista = useMemo(() => (oculto ? bruta.map((i) => ({ ...i, titulo: mascarar(i.titulo), texto: mascarar(i.texto), ...(i.acao ? { acao: { ...i.acao, label: mascarar(i.acao.label) } } : {}) })) : bruta), [bruta, oculto]);
   if (!lista.length) return null;
   return (
     <>

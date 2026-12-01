@@ -127,7 +127,14 @@ function calcularEventos(D: Data, de: ISODate, ate: ISODate): Evento[] {
     }
   }
 
+  // v2.66: compra que não tem como cair no período nem é olhada (com 3.000 lançamentos, salvar levava 1 s
+  // num iPhone; cada tela pede vários períodos). Margem larga: fatura, adiamento e pagamento antecipado.
+  const deMenos = addDays(de, -(31 * 2)), ateMais = addDays(ate, 31 * 2);
   for (const l of D.lancamentos) {
+    if (l.data > ateMais && (!l.fatura || l.fatura > ateMais)) continue;
+    const nParc = Math.max(1, l.parcelas ?? 1) + (l.adiar ?? 0) + 2;
+    const ultimo = l.fatura && l.fatura > l.data ? l.fatura : l.data;
+    if (ultimo < deMenos && addDays(ultimo, 31 * nParc) < deMenos) continue;
     const c = cartao(l.cartaoId);
     // parcelado no cartão (cai em cada fatura) ou fora dele: boleto/carnê/Pix parcelado (mês a mês, mesmo dia)
     const n = Math.max(1, l.parcelas ?? 1);
@@ -135,11 +142,14 @@ function calcularEventos(D: Data, de: ISODate, ate: ISODate): Evento[] {
     const resto = l.valor - base * n;
     const pd = parse(l.data);
     const qtd = Math.min(n, l.fimParcelas?.ate ?? n); // v2.64: antecipada/cancelada — as seguintes não acontecem
+    const ciclo0 = c && !l.fatura ? cicloCartao(c, l.data) : undefined;
     for (let i = 0; i < qtd; i++) {
       const adiar = c ? 0 : l.adiar ?? 0;
       const compra = dateOf(pd.getFullYear(), pd.getMonth() + i + adiar, pd.getDate());
-      // presa a uma fatura (importada/ajuste): a parcela i cai i ciclos depois dela
-      const venc = c ? (l.fatura ? vencReal(c, somaMes(c, cicloDoVenc(c, l.fatura), i)) : pagamentoCartao(c, compra)) : undefined;
+      // presa a uma fatura (importada/ajuste): a parcela i cai i ciclos depois dela.
+      // v2.66: sem fatura, também conta por ciclo a partir da fatura da compra (como o banco faz) — contar pela
+      // data (compra + i meses) punha duas parcelas na mesma fatura quando o fechamento real (do PDF) mudava
+      const venc = c ? vencReal(c, somaMes(c, l.fatura ? cicloDoVenc(c, l.fatura) : ciclo0!, i)) : undefined;
       const pg = c ? pagamentoFatura(D, c, venc!) : undefined;
       const cash = pg ? pg.data : compra;
       if (cash >= de && cash <= ate) {

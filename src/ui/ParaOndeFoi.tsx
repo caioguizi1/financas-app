@@ -2,6 +2,7 @@
  * Início · "Para onde foi": gastos do mês por categoria (rosca + lista), e a categoria aberta.
  * Cálculo em src/lib/gastosMes.ts (compra no cartão no mês da compra; fatura não entra).
  */
+import { parcCurta } from '../lib/parcelaTexto';
 import { useMemo, useState } from 'react';
 import { useValoresOcultos } from '../lib/oculto';
 import { catN } from '../lib/categories';
@@ -62,8 +63,8 @@ export function ParaOndeFoi() {
   const atual = monthKey(hoje);
   const [mk, setMk] = useState(atual);
   const [todas, setTodas] = useState(false);
-  const oculto = useValoresOcultos();
-  const g = useMemo(() => gastosDoMes(D, mk, hoje), [D, mk, hoje, oculto]); // eslint-disable-line react-hooks/exhaustive-deps
+  useValoresOcultos(); // assina: o olho redesenha os valores
+  const g = useMemo(() => gastosDoMes(D, mk, hoje), [D, mk, hoje]); // v2.66: números puros — o olho só muda o texto (renderiza de novo pelo useValoresOcultos)
   const comAno = mk.slice(0, 4) !== atual.slice(0, 4);
   const linhas = todas || g.cats.length <= MAX_LINHAS ? g.cats : g.cats.slice(0, MAX_LINHAS - 1);
   const resto = g.cats.slice(linhas.length);
@@ -163,7 +164,7 @@ export function CategoriaMes({ cat, mk }: { cat: string; mk: string }) {
       <div className="pf-itens" data-scroll>
         {c.itens.map((x, i) => (
           <div key={`${x.ref}-${x.data}-${i}`} className="pf-it">
-            <span className="pf-it-t"><b>{nomeExib(x.desc)}{x.parcela && <small> {x.parcela.i}/{x.parcela.n}</small>}</b><small>{dm(x.data)} · {x.onde}{x.fixo ? ' · fixo' : ''}</small></span>
+            <span className="pf-it-t"><b>{nomeExib(x.desc)}{x.parcela && <small> · {parcCurta(x.parcela.i, x.parcela.n)}</small>}</b><small>{dm(x.data)} · {x.onde}{x.fixo ? ' · fixo' : ''}</small></span>
             <b className="num">{brl(x.valor)}</b>
           </div>
         ))}

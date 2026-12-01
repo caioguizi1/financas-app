@@ -2,6 +2,7 @@ import { AnimatePresence, m } from 'motion/react';
 import { useMemo, useState } from 'react';
 import { CAT_IN, CAT_OUT, catE, catN } from '../lib/categories';
 import { dm, mesCurto, today } from '../lib/dates';
+import { faixaParc, parcCurta, parcLonga } from '../lib/parcelaTexto';
 import { analisar, aplicarFimParcelas, comDatasDoPDF, conferirParcelas, proximasFaltando, type EscolhaParcela, encaixar, lerArquivo, marcarAdiados, paraLancamentos, preparar, type Item, type MetaFatura, type TipoImport } from '../lib/importar';
 import { cicloDoVenc } from '../lib/engine';
 import type { Cartao, Data } from '../lib/types';
@@ -301,11 +302,11 @@ export function ImportarSheet({ cartaoId }: { cartaoId?: string }) {
                 const esc = escolhaDe(p);
                 return (
                   <div key={p.lanc.id} className="cp-row">
-                    <div className="cp-row-t"><span>{nomeExib(p.lanc.desc) || catN(p.lanc.cat)} <span className="cp-tag">{p.i}/{p.n}</span></span><b className="num">{brl(-p.valor)}</b></div>
+                    <div className="cp-row-t"><span>{nomeExib(p.lanc.desc) || catN(p.lanc.cat)} <span className="cp-tag">{parcCurta(p.i, p.n)}</span></span><b className="num">{brl(-p.valor)}</b></div>
                     {p.gemea && p.mesmaData
-                      ? <div className="cp-dup">Parece a <b>mesma compra registrada 2×</b>: “{nomeExib(p.gemea.desc) || catN(p.gemea.cat)}” ({dm(p.gemea.data)}{p.gemea.importado ? ', importada' : ''}) veio nesta fatura como {p.i}/{p.n} de {brl(p.valor)}. Esta aqui ({dm(p.lanc.data)}{p.lanc.importado ? ', importada' : ', lançada à mão'}) tem a mesma data — é a repetida.</div>
+                      ? <div className="cp-dup">Parece a <b>mesma compra registrada 2×</b>: “{nomeExib(p.gemea.desc) || catN(p.gemea.cat)}” ({dm(p.gemea.data)}{p.gemea.importado ? ', importada' : ''}) veio nesta fatura como {parcLonga(p.i, p.n)}, de {brl(p.valor)}. Esta aqui ({dm(p.lanc.data)}{p.lanc.importado ? ', importada' : ', lançada à mão'}) tem a mesma data — é a repetida.</div>
                       : p.gemea
-                      ? <div className="cp-dup">Tem outra compra igual neste cartão que veio nesta fatura ({p.i}/{p.n} de {brl(p.valor)}), mas com <b>outra data</b>: {dm(p.gemea.data)} e esta, {dm(p.lanc.data)}. Se foram duas compras no mesmo lugar, esta não veio; se for repetida, apague.</div>
+                      ? <div className="cp-dup">Tem outra compra igual neste cartão que veio nesta fatura ({parcLonga(p.i, p.n)}, de {brl(p.valor)}), mas com <b>outra data</b>: {dm(p.gemea.data)} e esta, {dm(p.lanc.data)}. Se foram duas compras no mesmo lugar, esta não veio; se for repetida, apague.</div>
                       : <div className="dim hint cp-nota">{p.temLinha ? 'Há uma linha com esse valor no PDF, mas ligada a outra compra.' : `Não achei nenhuma linha de ${brl(p.valor)} no PDF.`}</div>}
                     <div className="cp-chips" role="radiogroup" aria-label={`O que houve com ${p.lanc.desc}`}>
                       {(p.gemea && p.mesmaData ? [['duplicada', 'É repetida, apagar'], ['depois', 'São compras diferentes']] as const
@@ -315,8 +316,8 @@ export function ImportarSheet({ cartaoId }: { cartaoId?: string }) {
                       ))}
                     </div>
                     <div className="dim hint cp-nota">{esc === 'duplicada' ? `A repetida sai do app (as ${p.n} parcelas dela, ${brl(p.valor * p.n)}). Fica só a que veio no PDF. Desfazer a importação traz de volta.`
-                      : esc === 'antecipada' ? `${p.faltam === 1 ? `A parcela ${p.i}/${p.n} (${brl(p.restante)}) sai do app.` : `A partir desta fatura, as ${p.faltam} parcelas que faltavam (${brl(p.restante)}) saem do app.`}${p.sugestao && !escolhas[p.lanc.id] ? ' Escolhido porque um crédito desta fatura bate com esse valor.' : ''}`
-                      : esc === 'cancelada' ? `${p.faltam === 1 ? `A parcela ${p.i}/${p.n} sai do app` : `A partir desta fatura, as ${p.faltam} parcelas que faltavam saem do app`}; as já pagas ficam no histórico.`
+                      : esc === 'antecipada' ? `${p.faltam === 1 ? `A ${parcLonga(p.i, p.n)} (${brl(p.restante)}) sai do app.` : `A partir desta fatura, as ${p.faltam} parcelas que faltavam (${brl(p.restante)}) saem do app.`}${p.sugestao && !escolhas[p.lanc.id] ? ' Escolhido porque um crédito desta fatura bate com esse valor.' : ''}`
+                      : esc === 'cancelada' ? `${p.faltam === 1 ? `A ${parcLonga(p.i, p.n)} sai do app` : `A partir desta fatura, as ${p.faltam} parcelas que faltavam saem do app`}; as já pagas ficam no histórico.`
                       : esc === 'depois' ? (p.gemea && p.mesmaData ? 'As duas continuam no app.' : 'Continua prevista: o app espera de novo na próxima fatura.') : 'Sem escolha, continua prevista.'}</div>
                   </div>
                 );
@@ -333,12 +334,12 @@ export function ImportarSheet({ cartaoId }: { cartaoId?: string }) {
                 const parc = Math.abs(i.valor), faltam = n - i.parcela!.i;
                 return (
                   <div key={i.id} className="cp-row cp-prox">
-                    <div className="cp-row-t"><span>{nome} <span className="cp-tag">{prox}/{n}</span></span><b className="num">{brl(parc)}</b></div>
-                    <div className="dim hint cp-nota">{faltam === 1 ? `O app ainda prevê a última (${brl(parc)})` : `O app ainda prevê ${faltam} (${brl(parc * faltam)})`}, mas a {prox}/{n} não está em "próximas faturas" do PDF.</div>
-                    <div className="cp-chips" role="radiogroup" aria-label={`O que houve com ${i.desc} ${prox}/${n}`}>
+                    <div className="cp-row-t"><span>{nome} <span className="cp-tag">{parcCurta(prox, n)}</span></span><b className="num">{brl(parc)}</b></div>
+                    <div className="dim hint cp-nota">{faltam === 1 ? `O app ainda prevê a última (${brl(parc)})` : `O app ainda prevê ${faltam} (${brl(parc * faltam)})`}, mas a {parcLonga(prox, n)} não está em "próximas faturas" do PDF.</div>
+                    <div className="cp-chips" role="radiogroup" aria-label={`O que houve com ${i.desc}, ${parcLonga(prox, n)}`}>
                       {([['antecipada', 'Antecipei/quitei'], ['cancelada', 'Foi cancelada'], ['depois', 'Vem depois']] as const).map(([k, r]) => <Chip key={k} on={esc === k} onClick={() => setEscolhas((s) => ({ ...s, ['p:' + i.id]: k }))}>{r}</Chip>)}
                     </div>
-                    <div className="dim hint cp-nota">{esc === 'depois' ? 'Continua prevista.' : `${prox === n ? `A parcela ${prox}/${n} sai` : `Da ${prox}/${n} à ${n}/${n} saem`} da previsão${esc === 'antecipada' ? ' (o banco já tirou da lista)' : ''}.`}</div>
+                    <div className="dim hint cp-nota">{esc === 'depois' ? 'Continua prevista.' : `${prox === n ? `A ${parcLonga(prox, n)} sai` : `As ${faixaParc(prox, n, n)} saem`} da previsão${esc === 'antecipada' ? ' (o banco já tirou da lista)' : ''}.`}</div>
                   </div>
                 );
               })}
@@ -359,7 +360,7 @@ export function ImportarSheet({ cartaoId }: { cartaoId?: string }) {
               <button className="imp-chk" onClick={() => alternar(i.id)} aria-label={i.incluir ? 'Não importar' : 'Importar'}>{i.incluir ? '✓' : ''}</button>
               <CatTile cat={i.cat} ico={i.ico} onClick={() => setCatAberta(catAberta === i.id ? null : i.id)} />
               <div className="m">
-                <div className="t">{nomeExib(i.desc)}{i.parcela && <span className="tag">{i.parcela.i}/{i.parcela.n}</span>}</div>{nomeExib(i.desc) !== i.desc && <div className="raw">{i.desc}</div>}
+                <div className="t">{nomeExib(i.desc)}{i.parcela && <span className="tag">{parcCurta(i.parcela.i, i.parcela.n)}</span>}</div>{nomeExib(i.desc) !== i.desc && <div className="raw">{i.desc}</div>}
                 <div className="s">{fmt(i.data)} · {catN(i.cat)}{i.motivo ? ` · ${MOTIVO[i.motivo]}` : ''}{i.adiado && <span className="tag tag-l" title="Compra pulada (Pula Compra): paga nesta fatura">PULADA</span>}</div>
                 {i.incluir && i.valor > 0 && mensais.has(normalizar(i.desc)) && (() => {
                   const k = normalizar(i.desc), on = virarFixo.has(k), p = mensais.get(k)!;
