@@ -160,3 +160,43 @@ export const contrasteBaixo = (page: Page) => page.evaluate(() => {
   }
   return [...new Set(out)];
 });
+
+/**
+ * v2.68.1 · Caixas coladas: dois blocos com fundo/borda arredondados um embaixo do outro com menos de 6 px de folga
+ * (ou sobrepostos) — ex.: o "Apagar tudo" encostado na lista de baixo. Não conta itens de uma mesma lista
+ * (as linhas de um grupo são de propósito coladas) nem um bloco dentro do outro.
+ */
+export const caixasColadas = (page: Page, escopo = 'main.on, .sheet') => page.evaluate((escopo) => {
+  const raizes = [...document.querySelectorAll<HTMLElement>(escopo)];
+  const caixa = (e: HTMLElement) => {
+    if (!e.checkVisibility({ opacityProperty: true, visibilityProperty: true })) return false;
+    const cs = getComputedStyle(e);
+    if (cs.position === 'fixed' || cs.position === 'absolute' || cs.display === 'inline' || cs.display === 'contents') return false;
+    const raio = parseFloat(cs.borderTopLeftRadius) || 0;
+    const fundo = !/rgba?\([^)]*,\s*0\)|transparent/.test(cs.backgroundColor) || cs.backgroundImage !== 'none';
+    const borda = parseFloat(cs.borderTopWidth) > 0 && !/rgba?\([^)]*,\s*0\)/.test(cs.borderTopColor);
+    const r = e.getBoundingClientRect();
+    return raio >= 10 && (fundo || borda) && r.width > 160 && r.height > 28;
+  };
+  // caixas em áreas de rolagem diferentes (ex.: o conteúdo passando por baixo do botão fixo da janela) não contam
+  const rolagem = (e: HTMLElement) => { for (let x = e.parentElement; x; x = x.parentElement) { const o = getComputedStyle(x).overflowY; if (o === 'auto' || o === 'scroll') return x; } return null; };
+  const out: string[] = [];
+  for (const raiz of raizes) {
+    const cx = [...raiz.querySelectorAll<HTMLElement>('*')].filter(caixa);
+    for (const a of cx) for (const b of cx) {
+      if (a === b || a.contains(b) || b.contains(a)) continue;
+      if (a.parentElement && a.parentElement === b.parentElement && a.parentElement.matches('.list, .list *')) continue;
+      if (a.closest('.list') && a.closest('.list') === b.closest('.list')) continue;
+      if (rolagem(a) !== rolagem(b)) continue;
+      const ra = a.getBoundingClientRect(), rb = b.getBoundingClientRect();
+      const sobrepX = Math.min(ra.right, rb.right) - Math.max(ra.left, rb.left);
+      if (sobrepX < Math.min(ra.width, rb.width) * 0.5) continue;
+      const folga = rb.top - ra.bottom;
+      if (folga >= -1 && folga < 6) {
+        const nome = (e: HTMLElement) => `${(typeof e.className === 'string' ? e.className.split(' ')[0] : e.tagName) || e.tagName}"${(e.innerText || '').trim().slice(0, 22).replace(/\n/g, ' ')}"`;
+        out.push(`${nome(a)} ↕ ${nome(b)} (${folga.toFixed(0)}px)`);
+      }
+    }
+  }
+  return [...new Set(out)];
+}, escopo);

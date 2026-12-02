@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { realista } from './dados';
-import { abrir, contrasteBaixo, iconesForaDoCentro, problemasNaTela } from './util';
+import { abrir, caixasColadas, contrasteBaixo, iconesForaDoCentro, problemasNaTela } from './util';
 
 /**
  * v2.66 · Varredura profunda: abre as telas de DENTRO das telas (até 2 níveis: Carteira → Faturas → fatura,
@@ -45,7 +45,7 @@ for (const tema of ['light', 'dark'] as const) for (const aba of ['Início', 'Ex
     const erros = await abrir(page, dadosRicos());
     const achados: Record<string, string[]> = {};
     const checar = async (onde: string) => {
-      const r = [...(await problemasNaTela(page)), ...(await iconesForaDoCentro(page)).map((x) => `ícone fora do centro: ${x}`), ...(await contrasteBaixo(page)).map((x) => `contraste baixo: ${x}`)];
+      const r = [...(await problemasNaTela(page)), ...(await caixasColadas(page)).map((x) => `caixas coladas: ${x}`), ...(await iconesForaDoCentro(page)).map((x) => `ícone fora do centro: ${x}`), ...(await contrasteBaixo(page)).map((x) => `contraste baixo: ${x}`)];
       if (r.length) { achados[onde] = r; info.annotations.push({ type: 'achado', description: `${onde}: ${r.join(' | ')}` }); }
     };
     const nSheets = () => page.locator('.sheet').count();

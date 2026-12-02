@@ -1197,10 +1197,13 @@ html { touch-action: manipulation }
 .olho { display: inline-grid; place-items: center; width: 34px; height: 34px; margin: -10px 0 -10px -2px; border-radius: 50%; color: var(--acc-hi); background: none; border: 0; cursor: pointer }
 .olho .ic-l { margin: 0 }
 .olho:active { background: color-mix(in srgb, var(--acc) 16%, transparent) }
-.aj-sw { display: flex; align-items: center; gap: 12px; background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 12px 14px }
-.aj-sw > div { flex: 1; min-width: 0 }
-.aj-sw-t { font-weight: 600; font-size: 15px }
-.aj-sw-s { color: var(--mut); font-size: 13px; margin-top: 2px; line-height: 1.35 }
+/* v2.68.1 · interruptor nos Ajustes = uma linha de lista (mesma altura, fonte e cantos das outras) */
+.aj-sw .t { white-space: normal }
+.aj-sw .s { line-height: 1.35 }
+.aj-sw .fs-sw { flex: none }
+/* "Apagar tudo": no fim, afastado, do tamanho de uma linha — não um botão gigante colado nos outros */
+.aj-zerar { display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; margin-top: 32px; padding: 14px 16px; border-radius: var(--r); background: transparent; border: 1px solid color-mix(in srgb, var(--out) 35%, transparent); color: var(--out); font: 600 15px/1.2 inherit; cursor: pointer; transition: background .2s }
+.aj-zerar:active, .aj-zerar.on { background: color-mix(in srgb, var(--out) 14%, transparent) }
 
 /* v2.64 · conferência das parcelas + gasto típico à vista */
 .cp { background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 12px 14px; margin: 12px 0 }

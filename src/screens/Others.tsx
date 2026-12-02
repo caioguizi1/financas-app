@@ -302,28 +302,31 @@ export function Ajustes() {
       <div className="dim hint" style={{ margin: '8px 2px 0' }}>Auto segue o modo do iPhone.</div>
       <div className="lab" style={{ margin: '16px 2px 8px' }}>Figuras das categorias</div>
       <Segmented value={estiloIco} onChange={setEstiloIco} options={[{ v: 'icone', label: <><CatGlyph cat="comida" ico="🍔" forcar="icone" />Ícones</> }, { v: 'emoji', label: <><CatGlyph cat="comida" ico="🍔" forcar="emoji" />Emoji</> }]} />
-      <div className="lab" style={{ margin: '16px 2px 8px' }}>Privacidade</div>
-      <div className="aj-sw">
-        <div><div className="aj-sw-t">Abrir sempre com valores escondidos</div><div className="aj-sw-s">O app abre com R$ ••••• no lugar dos valores. No Início, toque no olho pra ver.</div></div>
-        <button className={`fs-sw${sempreOculto ? ' on' : ''}`} role="switch" aria-checked={sempreOculto} aria-label="Abrir sempre com valores escondidos" onClick={() => setAbrirSempreOculto(!sempreOculto)}><i /></button>
+      {/* v2.68.1 · cada seção com o mesmo título (h2) e a mesma dica embaixo; linhas do mesmo assunto num grupo só */}
+      <h2>Privacidade</h2>
+      <div className="list">
+        <div className="item aj-sw">
+          <div className="ico"><Ico n="olhoFechado" size={20} /></div>
+          <div className="m"><div className="t">Abrir com valores escondidos</div><div className="s">Mostra R$ ••••• no lugar dos valores. No Início, toque no olho pra ver.</div></div>
+          <button className={`fs-sw${sempreOculto ? ' on' : ''}`} role="switch" aria-checked={sempreOculto} aria-label="Abrir sempre com valores escondidos" onClick={() => setAbrirSempreOculto(!sempreOculto)}><i /></button>
+        </div>
       </div>
       <h2>Seus dados</h2>
-      <div className="mut small" style={{ margin: '-4px 2px 10px' }}>Tudo fica salvo só neste aparelho. Faça backup de vez em quando.</div>
-      <Lista className="list" >
-        <Row ico={<Ico n="aparelho" size={20} />} t="Onde ficam seus dados" s={ondeFicamOsDados().resumo} onClick={() => openSheet(<OndeFicamSheet />)} />
-      </Lista>
-      <div style={{ height: 10 }} />
       {lembrarBackup(D) && <Aviso nivel="atencao" style={{ marginBottom: 10 }}>{D.backupEm ? <>Seu último backup foi há <b>{diasSemBackup(D.backupEm)} dias</b>.</> : <>Você ainda não fez nenhum backup.</>} Se o iPhone for trocado ou o app apagado, os dados vão junto. Leva 10 segundos: toque em <b>Exportar backup</b> e salve no iCloud.</Aviso>}
       <Lista className="list">
+        <Row ico={<Ico n="aparelho" size={20} />} t="Onde ficam seus dados" s={ondeFicamOsDados().resumo} onClick={() => openSheet(<OndeFicamSheet />)} />
         <Row ico={<Ico n="exportar" size={20} />} t="Exportar backup" s={D.backupEm ? `Último: ${diasSemBackup(D.backupEm) === 0 ? 'hoje' : diasSemBackup(D.backupEm) === 1 ? 'ontem' : `há ${diasSemBackup(D.backupEm)} dias`} · salve no Arquivos/iCloud` : 'Nunca feito · salve no Arquivos/iCloud'} onClick={exportar} />
         <Row ico={<Ico n="restaurar" size={20} />} t="Restaurar backup" s="Substitui os dados atuais" onClick={importar} />
       </Lista>
-      <Button kind="danger" style={{ marginTop: 22 }} onClick={() => { if (!confirm) return setConfirm(true); resetData(); useUI.getState().setTab('home'); }}>
-        {confirm ? 'Toque de novo pra apagar TUDO' : 'Apagar tudo e recomeçar'}
-      </Button>
-      <Lista className="list" >
-        <Row ico={<Ico n="folha" size={20} />} t="Ver a tela de boas-vindas" s="O que quem começa a usar o Fluxo vê primeiro" onClick={abrirPreviaBoasVindas} />
+      <div className="dim hint" style={{ margin: '8px 2px 0' }}>Tudo fica salvo só neste aparelho. Faça backup de vez em quando.</div>
+      <h2>Sobre</h2>
+      <Lista className="list">
+        <Row ico={<Ico n="folha" size={20} />} t="Ver a tela de boas-vindas" s="O que quem começa a usar vê primeiro" onClick={abrirPreviaBoasVindas} />
       </Lista>
+      <button className={`aj-zerar${confirm ? ' on' : ''}`} onClick={() => { if (!confirm) return setConfirm(true); resetData(); useUI.getState().setTab('home'); }}>
+        <Ico n="apagar" size={18} />{confirm ? 'Toque de novo pra apagar TUDO' : 'Apagar tudo e recomeçar'}
+      </button>
+      <div className="dim hint" style={{ margin: '8px 2px 0', textAlign: 'center' }}>Apaga lançamentos, fixos e cartões deste aparelho. Faça um backup antes.</div>
       <div className="footnote">Fluxo · v{__APP_VERSION__}</div>
     </>
   );
