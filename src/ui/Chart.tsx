@@ -64,7 +64,7 @@ export function BalanceChart({ pts, onScrub, onEnd, sel, ghost, marcas, faixas }
       <svg ref={svgRef} viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" role="img" aria-label="Saldo projetado nos próximos 90 dias">
         <defs>
           <linearGradient id={`g${id}`} x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0" stopColor="#6E5BFF" stopOpacity=".5" /><stop offset=".7" stopColor="#6E5BFF" stopOpacity=".06" /><stop offset="1" stopColor="#6E5BFF" stopOpacity="0" />
+            <stop offset="0" className="ch-g0" /><stop offset=".7" className="ch-g1" /><stop offset="1" className="ch-g2" />
           </linearGradient>
           <clipPath id={`a${id}`}><rect x="0" y="0" width={W} height={zeroY} /></clipPath>
           <clipPath id={`b${id}`}><rect x="0" y={zeroY} width={W} height={H} /></clipPath>
@@ -76,16 +76,16 @@ export function BalanceChart({ pts, onScrub, onEnd, sel, ghost, marcas, faixas }
           const a = pts.findIndex((p) => p.d === f.de), b0 = pts.findIndex((p) => p.d === f.ate), b = b0 < 0 ? n - 1 : b0;
           return a < 0 ? null : <m.rect key={f.de} className="ch-faixa" x={sx(a)} y={0} width={Math.max(1.5, sx(b) - sx(a))} height={H} initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.3 }} />;
         })}
-        {ticks.map((i) => <line key={i} x1={sx(i)} x2={sx(i)} y1={PT} y2={H} stroke="rgba(255,255,255,.07)" strokeDasharray="2 3" vectorEffect="non-scaling-stroke" />)}
-        {neg && <line x1="0" x2={W} y1={zeroY} y2={zeroY} stroke="rgba(255,255,255,.25)" strokeDasharray="3 3" vectorEffect="non-scaling-stroke" />}
+        {ticks.map((i) => <line key={i} x1={sx(i)} x2={sx(i)} y1={PT} y2={H} className="ch-grade" strokeDasharray="2 3" vectorEffect="non-scaling-stroke" />)}
+        {neg && <line x1="0" x2={W} y1={zeroY} y2={zeroY} className="ch-zero" strokeDasharray="3 3" vectorEffect="non-scaling-stroke" />}
         <m.path d={area} fill={`url(#g${id})`} clipPath={`url(#a${id})`} initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.8, delay: 0.35 }} />
         <g clipPath={`url(#r${id})`}>
-          <path d={line} fill="none" stroke="#9A8CFF" strokeOpacity={0.25} strokeWidth={7} vectorEffect="non-scaling-stroke" strokeLinejoin="round" clipPath={`url(#a${id})`} />
-          <path d={line} fill="none" stroke="#B9AFFF" strokeWidth={2} vectorEffect="non-scaling-stroke" strokeLinejoin="round" clipPath={`url(#a${id})`} />
-          <path d={line} fill="none" stroke="#E0577F" strokeWidth={2} vectorEffect="non-scaling-stroke" strokeLinejoin="round" clipPath={`url(#b${id})`} />
+          <path d={line} fill="none" className="ch-brilho" strokeWidth={7} vectorEffect="non-scaling-stroke" strokeLinejoin="round" clipPath={`url(#a${id})`} />
+          <path d={line} fill="none" className="ch-linha" strokeWidth={2} vectorEffect="non-scaling-stroke" strokeLinejoin="round" clipPath={`url(#a${id})`} />
+          <path d={line} fill="none" className="ch-neg" strokeWidth={2} vectorEffect="non-scaling-stroke" strokeLinejoin="round" clipPath={`url(#b${id})`} />
         </g>
-        {gline && <path className="ghost" d={gline} fill="none" stroke="#F2B35B" strokeWidth={2} strokeDasharray="5 4" vectorEffect="non-scaling-stroke" strokeLinejoin="round" />}
-        <line ref={crossRef} x1="0" x2="0" y1={PT - 6} y2={H} stroke="rgba(255,255,255,.55)" vectorEffect="non-scaling-stroke" style={{ opacity: 0 }} />
+        {gline && <path className="ghost ch-ghost" d={gline} fill="none" strokeWidth={2} strokeDasharray="5 4" vectorEffect="non-scaling-stroke" strokeLinejoin="round" />}
+        <line ref={crossRef} x1="0" x2="0" y1={PT - 6} y2={H} className="ch-cruz" vectorEffect="non-scaling-stroke" style={{ opacity: 0 }} />
       </svg>
       {marcas && marcas.length > 0 && (
         <div className="ch-marcas">

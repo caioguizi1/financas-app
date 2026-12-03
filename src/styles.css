@@ -103,6 +103,13 @@ h2 { font-size: 19px; font-weight: 650; letter-spacing: -0.02em; margin: 28px 2p
 .hero .sub { font-size: 14px; color: var(--mut); min-height: 19px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis }
 .hero-num { font-size: 42px; font-weight: 700; letter-spacing: -0.045em }
 .chart { margin: 14px -6px 0; position: relative; touch-action: pan-y; cursor: crosshair }
+/* v2.69.2 · cores do gráfico por variável (tema escuro aqui; o claro sobrescreve em [data-theme='light'] .hero) */
+.hero { --ch-g0: rgba(110, 91, 255, 0.5); --ch-g1: rgba(110, 91, 255, 0.06); --ch-linha: #b9afff; --ch-brilho: rgba(154, 140, 255, 0.25); --ch-neg: #e0577f; --ch-ghost: #f2b35b;
+  --ch-grade: rgba(255, 255, 255, 0.07); --ch-zero: rgba(255, 255, 255, 0.25); --ch-cruz: rgba(255, 255, 255, 0.55);
+  --ch-anel: rgba(12, 10, 22, 0.85); --ch-marca-fundo: rgba(12, 10, 22, 0.92); --ch-marca-txt: #f3c3d2; --ch-leg-em: #f08aa8 }
+.chart .ch-g0 { stop-color: var(--ch-g0) } .chart .ch-g1 { stop-color: var(--ch-g1) } .chart .ch-g2 { stop-color: var(--ch-g1); stop-opacity: 0 }
+.chart .ch-linha { stroke: var(--ch-linha) } .chart .ch-brilho { stroke: var(--ch-brilho) } .chart .ch-neg { stroke: var(--ch-neg) } .chart .ch-ghost { stroke: var(--ch-ghost) }
+.chart .ch-grade { stroke: var(--ch-grade) } .chart .ch-zero { stroke: var(--ch-zero) } .chart .ch-cruz { stroke: var(--ch-cruz) }
 .chart svg { display: block; width: 100%; height: 150px; overflow: visible }
 .chart .xl { position: relative; height: 18px; font-size: 11px; color: var(--dim); margin-top: 4px }
 .chart .xl span { position: absolute; top: 0; transform: translateX(-50%); white-space: nowrap }
@@ -169,6 +176,9 @@ button.item:active { background: var(--card2) }
 
 /* ===== barra de abas (vidro) ===== */
 .tabbar { position: fixed; left: 0; right: 0; bottom: 0; z-index: 20; padding: 8px 14px calc(var(--sab) + 8px); pointer-events: none }
+/* v2.69.2 · o conteúdo some suave antes da barra (antes as bordas dos cartões apareciam rentes, dos lados e embaixo dela) */
+.tabbar::before { content: ''; position: absolute; left: 0; right: 0; bottom: 0; height: calc(100% + 28px); z-index: -1; pointer-events: none;
+  background: linear-gradient(to bottom, transparent, var(--bg) 46%) }
 .tabs {
   pointer-events: auto; max-width: 520px; margin: 0 auto; display: grid; grid-template-columns: 1fr 1fr 72px 1fr 1fr; align-items: center;
   background: var(--glass); backdrop-filter: var(--blur); -webkit-backdrop-filter: var(--blur);
@@ -588,14 +598,26 @@ html { touch-action: manipulation }
 [data-theme='light'] .wslot:not(.on) { opacity: 0.7 }
 [data-theme='light'] .chip { background: var(--card) }
 [data-theme='light'] .item, [data-theme='light'] .list { box-shadow: 0 1px 2px rgba(35, 25, 80, 0.04) }
-/* peças que seguem escuras nos dois temas (assinatura): card principal com gráfico e o aviso flutuante */
-[data-theme='light'] .hero, [data-theme='light'] .toast {
+/* peça que segue escura nos dois temas: o aviso flutuante. (v2.69.2: o card do gráfico agora tem versão clara) */
+[data-theme='light'] .toast {
   --card: #14102a; --card2: #1d1836; --card3: #282147; --line: rgba(255, 255, 255, 0.08);
   --text: #f5f3fc; --mut: #b3adcc; --dim: #a09bb7; --acc-hi: #a99dff; --in: #5fe3b3; --out: #ef6f95; --warn: #f2b35b;
   --glass-brd: rgba(255, 255, 255, 0.1); --glass-hi: inset 0 1px 0 rgba(255, 255, 255, 0.12);
   color: var(--text);
 }
-[data-theme='light'] .hero { box-shadow: 0 18px 44px -10px rgba(40, 25, 110, 0.45) }
+/* v2.69.2 · card do saldo + gráfico no tema claro: fundo claro com o mesmo degradê da marca, texto escuro */
+[data-theme='light'] .hero {
+  background:
+    radial-gradient(120% 120% at 0% 0%, rgba(110, 91, 255, 0.16), transparent 58%),
+    radial-gradient(90% 90% at 100% 100%, rgba(224, 87, 127, 0.10), transparent 60%),
+    #fff;
+  border-color: rgba(74, 54, 220, 0.14);
+  box-shadow: 0 1px 2px rgba(35, 25, 80, 0.05), 0 14px 34px -14px rgba(60, 40, 160, 0.28);
+  --ch-g0: rgba(91, 71, 230, 0.26); --ch-g1: rgba(91, 71, 230, 0.05);
+  --ch-linha: #5a45e6; --ch-brilho: rgba(90, 69, 230, 0.16); --ch-neg: #c4325e; --ch-ghost: #b87400;
+  --ch-grade: rgba(35, 25, 80, 0.10); --ch-zero: rgba(35, 25, 80, 0.38); --ch-cruz: rgba(35, 25, 80, 0.45);
+  --ch-anel: rgba(255, 255, 255, 0.95); --ch-marca-fundo: #fff; --ch-marca-txt: #a3264c; --ch-leg-em: #b52a55;
+}
 [data-theme='light'] .toast { background: rgba(28, 23, 50, 0.9) }
 
 .imp-venc { display: grid; gap: 4px; padding: 12px 14px; border-radius: 16px; background: rgba(110, 91, 255, 0.1); border: 1px solid rgba(110, 91, 255, 0.22); margin-bottom: 10px; font-size: 13.5px; line-height: 1.4 }
@@ -1005,17 +1027,17 @@ html { touch-action: manipulation }
 
 /* v2.47.1 marcas no gráfico ("Ver no gráfico" do "Pra não ficar negativo") */
 .ch-marcas { position: absolute; left: 0; right: 0; top: 0; height: 150px; pointer-events: none }
-.ch-marca { position: absolute; width: 12px; height: 12px; border-radius: 50%; box-shadow: 0 0 0 3px rgba(12, 10, 22, .85) }
+.ch-marca { position: absolute; width: 12px; height: 12px; border-radius: 50%; box-shadow: 0 0 0 3px var(--ch-anel, rgba(12, 10, 22, .85)) }
 .ch-marca.num { width: 18px; height: 18px; display: grid; place-items: center; font-size: 10.5px; font-weight: 700; line-height: 1; font-variant-numeric: tabular-nums }
 .ch-marca.pior { background: #e0577f; color: #1a0610 }
-.ch-marca.trecho { background: rgba(12, 10, 22, .92); border: 2px solid #e0577f; color: #f3c3d2; box-sizing: border-box }
+.ch-marca.trecho { background: var(--ch-marca-fundo, rgba(12, 10, 22, .92)); border: 2px solid var(--ch-neg, #e0577f); color: var(--ch-marca-txt, #f3c3d2); box-sizing: border-box }
 .ch-faixa { fill: rgba(224, 87, 127, .11) }
 .ch-leg { display: flex; flex-direction: column; gap: 6px; margin: 8px 6px 0; font-size: 12px; color: var(--mut) }
 .ch-leg span { display: inline-flex; align-items: center; gap: 8px }
 .ch-ico { width: 10px; height: 10px; border-radius: 50%; flex: none }
 .ch-ico.num { width: 16px; height: 16px; display: inline-grid; place-items: center; font-size: 9.5px; font-weight: 700; font-style: normal; line-height: 1 }
 .ch-ico.pior { background: #e0577f; color: #1a0610 }
-.ch-ico.trecho { border: 2px solid #e0577f; box-sizing: border-box; color: #f3c3d2 }
+.ch-ico.trecho { border: 2px solid var(--ch-neg, #e0577f); box-sizing: border-box; color: var(--ch-marca-txt, #f3c3d2) }
 
 /* v2.47 "Pra não ficar negativo" — cartão compacto (no lugar do aviso vermelho) e detalhe */
 .qf{margin-top:14px;width:100%;display:flex;align-items:center;gap:12px;padding:12px 14px;border-radius:18px;background:var(--card);border:1px solid color-mix(in srgb,var(--out) 45%,var(--line));text-align:left;color:inherit;font:inherit;cursor:pointer}
@@ -1088,8 +1110,8 @@ html { touch-action: manipulation }
 .ch-leg > span > span { display: flex; flex-direction: column; align-items: flex-start; gap: 1px }
 .ch-leg > span.destaque { align-items: flex-start }
 .ch-leg > span.destaque > .ch-ico { margin-top: 0 }
-.ch-leg em { font-style: normal; font-size: 11.5px; color: #f08aa8 }
-.ch-leg .destaque { color: #fff; font-weight: 600 }
+.ch-leg em { font-style: normal; font-size: 11.5px; color: var(--ch-leg-em, #f08aa8) }
+.ch-leg .destaque { color: var(--text); font-weight: 600 }
 .ch-leg .destaque em { font-weight: 500 }
 
 /* v2.53: fileiras que rolam de lado somem suave nas bordas (o chip não parece "cortado") */
@@ -1389,3 +1411,9 @@ html.bv-previa-on body { overflow: hidden }
 .hj-t { font-size: 16px; font-weight: 650; line-height: 1.25; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere }
 .hj-s { font-size: 12.5px; color: var(--mut) }
 .hj-v { font-size: 18px; font-weight: 700; white-space: nowrap; letter-spacing: -0.01em }
+/* v2.69.2 · faixa de modo (Dias no negativo / folga) no card claro */
+[data-theme='light'] .hero .g-modo { background: rgba(196, 50, 94, .08); border-color: rgba(196, 50, 94, .32) }
+[data-theme='light'] .hero .g-modo.folga { background: rgba(184, 116, 0, .08); border-color: rgba(184, 116, 0, .32) }
+[data-theme='light'] .hero .g-modo-ic { color: #c4325e } [data-theme='light'] .hero .g-modo.folga .g-modo-ic { color: #a36300 }
+[data-theme='light'] .hero .g-modo-t { color: var(--text) } [data-theme='light'] .hero .g-modo-t .ic-l { color: var(--dim) }
+[data-theme='light'] .hero .g-modo-b { color: var(--mut) } [data-theme='light'] .hero .g-modo-x { background: rgba(35, 25, 80, .07); color: var(--text) }
