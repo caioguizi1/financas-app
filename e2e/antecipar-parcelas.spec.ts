@@ -15,6 +15,7 @@ const dadosShop = () => {
 };
 const abrirCompra = async (page: import('@playwright/test').Page) => {
   // v2.70: depois de confirmar, a compra fecha e volta pra Carteira — já dá pra abrir de novo dali
+  await expect(page.locator('.sheet')).toHaveCount(await page.locator('.sheet').count() ? 1 : 0);
   if (!(await page.locator('.sheet .sheet-head h3', { hasText: 'Carteira' }).count())) {
     await page.locator('.wmini-b', { hasText: 'Cartão Laranja' }).click(); await page.waitForTimeout(600);
   }
@@ -39,6 +40,7 @@ test.describe('Antecipar parcelas no lançamento', () => {
     await evidencia(page, info, 'antecipar-confirmar');
     await ep.getByRole('button', { name: 'Confirmar' }).click(); await page.waitForTimeout(600);
     await expect(page.locator('.toast')).toContainText('Parcela 12 de 12 antecipada');
+    await expect(page.locator('.sheet')).toHaveCount(1); // a compra terminou de sair (no Safari leva um pouco mais)
     await expect(page.locator('.sheet .sheet-head h3')).toHaveText('Carteira'); // v2.70: volta pra onde estava
     let D = await dados(page);
     expect(D.lancamentos.find((l) => l.id === 'shp')!.fimParcelas).toEqual({ ate: 11, motivo: 'antecipada', venc: '2027-01-07', em: '2026-01-25', pago: 30000 });
