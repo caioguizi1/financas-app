@@ -1,5 +1,4 @@
 import { AnimatePresence, m } from 'motion/react';
-import { naAbertura } from './lib/abertura';
 import { MontadaVisivel } from './ui/Lista';
 import { memo, useEffect, useRef, useState } from 'react';
 import { Home } from './screens/Home';
@@ -27,9 +26,14 @@ const SCREENS: Record<Tab, React.ComponentType> = { home: memo(Home), extrato: m
  * Depois que a tela é vista uma vez, o que entrar novo (ex.: outro mês) volta a animar.
  */
 function Tela({ visivel, children }: { visivel: boolean; children: React.ReactNode }) {
-  // v2.69.3: na abertura do app a tela já nasce pronta (sem cascata) — parecia que as listas estavam carregando
-  const [jaVista, setJaVista] = useState(() => visivel && !naAbertura());
-  useEffect(() => { if (visivel) setJaVista(true); }, [visivel]);
+  // v2.69.4: a 1ª vez que uma tela aparece ela já nasce pronta (sem cascata) — na abertura do app e também
+  // ao ir direto pra outra aba logo depois. A cascata fica pro que muda com a tela já à vista (outro mês, item novo).
+  const [jaVista, setJaVista] = useState(false);
+  useEffect(() => {
+    if (!visivel || jaVista) return;
+    const t = setTimeout(() => setJaVista(true), 450); // o que monta junto com a tela (logo depois) também nasce pronto
+    return () => clearTimeout(t);
+  }, [visivel, jaVista]);
   return <MontadaVisivel.Provider value={jaVista}>{children}</MontadaVisivel.Provider>;
 }
 
@@ -45,7 +49,13 @@ export default function App() {
   // Pré-monta as outras abas nos momentos ociosos logo após abrir: a 1ª visita fica tão rápida quanto as seguintes.
   useEffect(() => {
     if (!onboarded) return;
-    const ocioso = (f: () => void) => ('requestIdleCallback' in window ? requestIdleCallback(f, { timeout: 2500 }) : setTimeout(f, 1200)) as number;
+    // v2.69.4: o Safari do iPhone não tem requestIdleCallback — antes era 1,2 s por aba (Ajustes só ficava pronta
+    // depois de ~4 s, e quem ia direto pra ela via a tela montando). Agora: logo após a 1ª pintura, uma aba por vez.
+    let primeira = true;
+    const ocioso = (f: () => void) => {
+      const espera = primeira ? 250 : 60; primeira = false;
+      return ('requestIdleCallback' in window ? requestIdleCallback(f, { timeout: espera + 400 }) : setTimeout(f, espera)) as number;
+    };
     const cancelar = (id: number) => ('cancelIdleCallback' in window ? cancelIdleCallback(id) : clearTimeout(id));
     const fila = TABS.map((t) => t.id);
     let id = 0;

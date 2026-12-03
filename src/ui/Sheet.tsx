@@ -1,4 +1,5 @@
 import { animate, AnimatePresence, m, useMotionValue, useTransform } from 'motion/react';
+import { MontadaVisivel } from './Lista';
 import { createContext, useContext, useEffect, useId, useRef, type ReactNode } from 'react';
 import { closeSheet, pedirFechar, useUI } from '../store';
 import { ITrash } from './Icons';
@@ -9,7 +10,8 @@ export function SheetHost() {
   const sheet = useUI((s) => s.sheet);
   return (
     <AnimatePresence presenceAffectsLayout={false}>
-      {sheet && <SheetFrame key={sheet.key} k={sheet.key}>{sheet.node}</SheetFrame>}
+      {/* v2.69.4: a janela já sobe com a lista pronta (a subida é a entrada; cascada por dentro parecia "carregando") */}
+      {sheet && <SheetFrame key={sheet.key} k={sheet.key}><MontadaVisivel.Provider value={false}>{sheet.node}</MontadaVisivel.Provider></SheetFrame>}
     </AnimatePresence>
   );
 }
