@@ -14,7 +14,7 @@ for (const tema of ['light', 'dark'] as const) {
     expect(await page.locator('main.on h2').allInnerTexts()).toEqual(['Você', 'Cartões', 'Aparência', 'Privacidade', 'Seus dados', 'Sobre']);
     // "Onde ficam", "Exportar" e "Restaurar" no mesmo grupo
     const grupo = page.locator('main.on .list', { hasText: 'Onde ficam seus dados' });
-    await expect(grupo.locator('.item')).toHaveText([/Onde ficam seus dados/, /Exportar backup/, /Restaurar backup/]);
+    await expect(grupo.locator('.item')).toHaveText([/Onde ficam seus dados/, /Exportar backup/, /Restaurar backup/, /Registro de lançamentos/]);
     // o interruptor é uma linha de lista, com ícone, como as outras
     await expect(page.locator('main.on .list .item.aj-sw .ico')).toBeVisible();
     const zerar = page.locator('main.on .aj-zerar');

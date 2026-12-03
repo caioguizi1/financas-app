@@ -9,110 +9,79 @@ import { aba, abrir, caixasColadas, contrasteBaixo, dados, evidencia, novoLancam
  */
 const em = async (page: Page, quando: string) => { await page.clock.setFixedTime(new Date(`${quando}-03:00`)); };
 const salvar = async (page: Page) => { await page.locator('.sheet [data-primary]').click(); await page.waitForTimeout(600); };
-const ultimo = async (page: Page, desc: string) => (await dados(page)).lancamentos.filter((l) => l.desc === desc).sort((a, b) => b.criado - a.criado)[0];
 const linha = (page: Page, desc: string) => page.locator('main.on .item:visible', { hasText: desc }).first();
 const abrirLanc = async (page: Page, desc: string) => { await aba(page, 'Extrato'); await linha(page, desc).click(); await page.waitForTimeout(500); };
 
-test.describe('Hora do lançamento', () => {
-  test('hoje: hora automática e discreta; mais recente em cima; editar valor não mexe na hora', { tag: '@safari' }, async ({ page }, info) => {
+test.describe('Hora do lançamento (v2.69.1: não aparece; ordena o extrato e fica no registro)', () => {
+  const semHoraNaTela = (page: Page) => page.evaluate(() => [...document.querySelectorAll('main.on .item .s, .sheet .hora-l')].filter((s) => /\b\d\dh?:?\d\d\b/.test((s as HTMLElement).innerText) && /^\d\d[:h]\d\d/.test((s as HTMLElement).innerText.trim())).length);
+
+  test('o extrato fica em ordem (mais recente em cima) sem mostrar a hora; o registro mostra no padrão 14h32', { tag: '@safari' }, async ({ page }, info) => {
     const erros = await abrir(page, realista());
     await em(page, '2026-12-10T09:05:00'); await page.reload(); await page.waitForTimeout(800);
     await novoLancamento(page, '1890', 'Café da manhã');
-    await expect(page.locator('.sheet .hora-l')).toHaveText(/Hora: agora\s*alterar/);
+    await expect(page.locator('.sheet .hora-l')).toHaveCount(0); // nada de hora na edição
     await salvar(page);
-    const cafe = await ultimo(page, 'Café da manhã');
-    expect(cafe.hora).toBeUndefined(); // automática: vem do momento em que salvou, nada gravado à parte
     await em(page, '2026-12-10T14:32:00');
     await novoLancamento(page, '4590', 'Almoço'); await salvar(page);
     await aba(page, 'Extrato');
-    await expect(linha(page, 'Almoço')).toContainText('14:32');
-    await expect(linha(page, 'Café da manhã')).toContainText('09:05');
     const ordem = await page.locator('main.on .prev-lab ~ * .day').first().locator('xpath=..').locator('.item .t').allInnerTexts();
     expect(ordem.indexOf('Almoço')).toBeLessThan(ordem.indexOf('Café da manhã'));
-    await evidencia(page, info, 'extrato-com-hora');
-    // editar o valor: a hora continua a de quando foi lançado
+    await expect(linha(page, 'Almoço')).not.toContainText('14');
+    expect(await semHoraNaTela(page)).toBe(0);
+    await evidencia(page, info, 'extrato-em-ordem-sem-hora');
+    // o registro (Ajustes) guarda e mostra: "lançado 14h32"
+    await aba(page, 'Ajustes');
+    await page.getByText('Registro de lançamentos').click(); await page.waitForTimeout(500);
+    const reg = page.locator('.sheet');
+    await expect(reg.locator('.item').nth(0)).toContainText('Almoço');
+    await expect(reg.locator('.item').nth(0)).toContainText('lançado 14h32');
+    await expect(reg.locator('.item').nth(1)).toContainText('lançado 09h05');
+    await evidencia(page, info, 'registro');
+    // editar marca no registro ("editado 16h10"), sem mudar a ordem do extrato
+    await page.keyboard.press('Escape'); await page.waitForTimeout(400);
+    await em(page, '2026-12-10T16:10:00');
     await abrirLanc(page, 'Café da manhã');
-    await expect(page.locator('.sheet .hora-l')).toContainText('às 09:05');
-    await page.locator('.sheet .amount.tap').click();
-    for (let i = 0; i < 6; i++) await page.locator('.sheet .key[aria-label="Apagar"]').click();
-    for (const k of '2100') await page.locator(`.sheet .key[aria-label="${k}"]`).click();
-    await page.locator('.sheet .tec-ok').click(); await salvar(page);
-    await aba(page, 'Extrato');
-    await expect(linha(page, 'Café da manhã')).toContainText('09:05');
-    expect((await ultimo(page, 'Café da manhã')).valor).toBe(2100);
+    await page.locator('.sheet .smart-desc input').fill('Café da manhã e pão'); await salvar(page);
+    await aba(page, 'Ajustes'); await page.getByText('Registro de lançamentos').click(); await page.waitForTimeout(500);
+    await expect(page.locator('.sheet .item', { hasText: 'Café da manhã e pão' })).toContainText('lançado 09h05 · editado 16h10');
     expect(erros).toEqual([]);
   });
 
-  test('ontem, outra data passada e futura: sem hora (não inventa), nada quebra; dá pra definir a hora', { tag: '@safari' }, async ({ page }) => {
+  test('ontem, outra data passada e futura: nada quebra, nada de hora na tela; tudo no registro', { tag: '@safari' }, async ({ page }) => {
     const erros = await abrir(page, realista());
     await em(page, '2026-12-10T14:32:00'); await page.reload(); await page.waitForTimeout(800);
-    // ontem
     await novoLancamento(page, '3000', 'Farmácia ontem');
     await page.locator('.sheet .chip', { hasText: 'Ontem' }).click(); await page.waitForTimeout(200);
-    await expect(page.locator('.sheet .hora-l')).toHaveText(/Sem horário\s*definir/);
     await salvar(page);
-    // outra data futura (dia 18) e passada (dia 2)
     for (const [d, nome] of [['2026-12-18', 'Presente futuro'], ['2026-12-02', 'Uber passado']] as const) {
       await novoLancamento(page, '5000', nome);
       await page.locator('.sheet input[type=date]').first().fill(d); await page.waitForTimeout(200);
-      await expect(page.locator('.sheet .hora-l')).toContainText('Sem horário');
       await salvar(page);
     }
     const D = await dados(page);
-    expect(D.lancamentos.filter((l) => ['Farmácia ontem', 'Presente futuro', 'Uber passado'].includes(l.desc)).map((l) => [l.desc, l.data, l.hora ?? null]).sort())
-      .toEqual([['Farmácia ontem', '2026-12-09', null], ['Presente futuro', '2026-12-18', null], ['Uber passado', '2026-12-02', null]]);
+    expect(D.lancamentos.filter((l) => ['Farmácia ontem', 'Presente futuro', 'Uber passado'].includes(l.desc)).map((l) => [l.desc, l.data]).sort())
+      .toEqual([['Farmácia ontem', '2026-12-09'], ['Presente futuro', '2026-12-18'], ['Uber passado', '2026-12-02']]);
     await aba(page, 'Extrato');
-    for (const n of ['Farmácia ontem', 'Uber passado']) await expect(linha(page, n).locator('.s')).toHaveCount(0); // sem linha de hora
-    await expect(page.locator('main.on .prev-list .item', { hasText: 'Presente futuro' })).toBeVisible(); // futuro no Previsto, sem hora
-    await expect(page.locator('main.on .prev-list .item', { hasText: 'Presente futuro' }).locator('.s')).toHaveCount(0);
-    // definir a hora num lançamento de ontem
-    await abrirLanc(page, 'Farmácia ontem');
-    await page.locator('.sheet input[aria-label="Horário do lançamento"]').fill('21:15'); await page.waitForTimeout(200);
-    await expect(page.locator('.sheet .hora-l')).toContainText('às 21:15');
-    await salvar(page);
-    expect((await ultimo(page, 'Farmácia ontem')).hora).toBe('21:15');
-    await aba(page, 'Extrato');
-    await expect(linha(page, 'Farmácia ontem')).toContainText('21:15');
-    // tirar
-    await abrirLanc(page, 'Farmácia ontem');
-    await page.locator('.sheet .hora-l').getByRole('button', { name: 'tirar' }).click(); await salvar(page);
-    expect((await ultimo(page, 'Farmácia ontem')).hora).toBeUndefined();
+    for (const n of ['Farmácia ontem', 'Uber passado']) await expect(linha(page, n)).toBeVisible();
+    await expect(page.locator('main.on .prev-list .item', { hasText: 'Presente futuro' })).toBeVisible();
+    expect(await semHoraNaTela(page)).toBe(0);
+    await aba(page, 'Ajustes'); await page.getByText('Registro de lançamentos').click(); await page.waitForTimeout(500);
+    for (const [n, d] of [['Farmácia ontem', '09/12'], ['Presente futuro', '18/12'], ['Uber passado', '02/12']]) await expect(page.locator('.sheet .item', { hasText: n })).toContainText(`lançado 14h32 · data ${d}`);
     expect(erros).toEqual([]);
   });
 
-  test('mudar a data de um lançamento de hoje esconde a hora; voltar pra hoje mostra de novo; importado nunca tem hora', async ({ page }) => {
+  test('compra no cartão hoje: sem hora em "No cartão"; importado aparece no registro como importado', async ({ page }) => {
     const D0 = realista();
-    // importado hoje (a "hora" dele seria a da importação, não a da compra) — não pode mostrar hora
-    D0.lancamentos.push({ id: 'imp', tipo: 'saida', valor: 4321, cat: 'compras', desc: 'COMPRA IMPORTADA', data: '2026-12-10', meio: 'pix', importado: true, criado: Date.parse('2026-12-10T08:00:00-03:00') });
+    D0.lancamentos.push({ id: 'imp', tipo: 'saida', valor: 4321, cat: 'compras', desc: 'COMPRA IMPORTADA', data: '2026-12-08', meio: 'pix', importado: true, criado: Date.parse('2026-12-10T08:00:00-03:00') });
     const erros = await abrir(page, D0);
-    await em(page, '2026-12-10T08:40:00'); await page.reload(); await page.waitForTimeout(800);
-    await novoLancamento(page, '1200', 'Padaria'); await salvar(page);
-    await abrirLanc(page, 'Padaria');
-    await page.locator('.sheet .chip', { hasText: 'Ontem' }).click(); await page.waitForTimeout(200);
-    await expect(page.locator('.sheet .hora-l')).toContainText('Sem horário');
-    await page.locator('.sheet .chip', { hasText: 'Hoje' }).click(); await page.waitForTimeout(200);
-    await expect(page.locator('.sheet .hora-l')).toContainText('às 08:40');
-    await page.locator('.sheet .chip', { hasText: 'Ontem' }).click(); await salvar(page);
-    await aba(page, 'Extrato');
-    await expect(linha(page, 'Padaria').locator('.s')).toHaveCount(0);
-    await expect(linha(page, 'Compra Importada')).toBeVisible();
-    await expect(linha(page, 'Compra Importada').locator('.s')).toHaveCount(0);
-    const comHora = await page.evaluate(() => [...document.querySelectorAll('main.on .item .s')].filter((s) => /^\d\d:\d\d/.test((s as HTMLElement).innerText)).length);
-    expect(comHora).toBe(0); // a Padaria foi pra ontem e o importado não tem hora: ninguém mostra hora
-    expect(erros).toEqual([]);
-  });
-
-  test('compra no cartão hoje: a hora aparece em "No cartão"; o olho esconde valores mas não a hora', async ({ page }) => {
-    const erros = await abrir(page, realista());
     await em(page, '2026-12-10T19:48:00'); await page.reload(); await page.waitForTimeout(800);
     await novoLancamento(page, '8990', 'Livro');
     await page.locator('.sheet .chip', { hasText: 'Cartão Roxo' }).click(); await salvar(page);
     await aba(page, 'Extrato');
-    await expect(page.locator('main.on .nc-list .item', { hasText: 'Livro' })).toContainText('19:48');
-    await aba(page, 'Início'); await page.locator('main.on .olho').click(); await page.waitForTimeout(300);
-    await aba(page, 'Extrato');
-    await expect(page.locator('main.on .nc-list .item', { hasText: 'Livro' })).toContainText('19:48');
-    await expect(page.locator('main.on .nc-list .item', { hasText: 'Livro' })).toContainText('R$ •••••');
+    await expect(page.locator('main.on .nc-list .item', { hasText: 'Livro' })).not.toContainText('19');
+    await aba(page, 'Ajustes'); await page.getByText('Registro de lançamentos').click(); await page.waitForTimeout(500);
+    await expect(page.locator('.sheet .item', { hasText: 'Livro' })).toContainText('lançado 19h48');
+    await expect(page.locator('.sheet .item', { hasText: 'Compra Importada' })).toContainText('importado 08h00');
     expect(erros).toEqual([]);
   });
 });

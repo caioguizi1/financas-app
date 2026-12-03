@@ -102,6 +102,8 @@ export interface Lancamento {
   criado: number;
   /** v2.69 · hora definida por você ("HH:MM"); sem ela, vale a hora em que foi salvo (ver lib/hora). */
   hora?: string;
+  /** v2.69.1 · última edição (ms) — só pro registro de lançamentos. */
+  editado?: number;
 }
 
 export interface Saldo {

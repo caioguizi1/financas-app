@@ -17,6 +17,7 @@ import { openSheet, resetData, useData, useUI } from '../store';
 import { EditCartao } from '../sheets/EditCartao';
 import { EditRec } from '../sheets/EditRec';
 import { AjustarSaldo, EditNome, OndeFicamSheet } from '../sheets/Misc';
+import { RegistroSheet } from '../sheets/Registro';
 import { ondeFicamOsDados } from '../lib/armazenamento';
 import { horaDoLanc, porHoraDesc } from '../lib/hora';
 import { abrirPreviaBoasVindas } from '../ui/BoasVindas';
@@ -144,7 +145,7 @@ export function Extrato() {
     comprasNoCartao(D, ini, fim).filter((x) => !cat || x.l.cat === cat).forEach((x) => diaDe(x.l.data).cartao.push(x));
     fixosNoCartao(D, ini, fim).filter((x) => !cat || x.r.cat === cat).forEach((x) => diaDe(x.data).fixos.push(x));
     // v2.69: dentro do dia, o que tem hora vem primeiro, da mais recente pra mais antiga
-    for (const x of dias.values()) { x.evs = porHoraDesc(x.evs, (e) => e.hora); x.cartao = porHoraDesc(x.cartao, (y) => horaDoLanc(y.l)); }
+    for (const x of dias.values()) { x.evs = porHoraDesc(x.evs, (e) => e.hora, (e) => e.criado); x.cartao = porHoraDesc(x.cartao, (y) => horaDoLanc(y.l), (y) => y.l.criado); }
     const todos = [...dias.values()].sort((a, b) => (a.d < b.d ? 1 : -1));
     // v2.67 · mês atual: o que ainda vai acontecer (depois de hoje) no "Previsto", o mais próximo primeiro;
     // abaixo, hoje e o que já passou, do mais novo pro mais velho
@@ -320,6 +321,7 @@ export function Ajustes() {
         <Row ico={<Ico n="aparelho" size={20} />} t="Onde ficam seus dados" s={ondeFicamOsDados().resumo} onClick={() => openSheet(<OndeFicamSheet />)} />
         <Row ico={<Ico n="exportar" size={20} />} t="Exportar backup" s={D.backupEm ? `Último: ${diasSemBackup(D.backupEm) === 0 ? 'hoje' : diasSemBackup(D.backupEm) === 1 ? 'ontem' : `há ${diasSemBackup(D.backupEm)} dias`} · salve no Arquivos/iCloud` : 'Nunca feito · salve no Arquivos/iCloud'} onClick={exportar} />
         <Row ico={<Ico n="restaurar" size={20} />} t="Restaurar backup" s="Substitui os dados atuais" onClick={importar} />
+        <Row ico={<Ico n="relogio" size={20} />} t="Registro de lançamentos" s="Quando cada um entrou no app" onClick={() => openSheet(<RegistroSheet />)} />
       </Lista>
       <div className="dim hint" style={{ margin: '8px 2px 0' }}>Tudo fica salvo só neste aparelho. Faça backup de vez em quando.</div>
       <h2>Sobre</h2>

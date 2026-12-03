@@ -1375,11 +1375,6 @@ html.bv-previa-on body { overflow: hidden }
 }
 @keyframes bv-gira-p { 0%, 100% { transform: scale(.78) rotate(-11deg) } 25% { transform: scale(.78) rotate(4deg) } 50% { transform: scale(.78) rotate(12deg) } 75% { transform: scale(.78) rotate(-4deg) } }
 
-/* v2.69 · hora do lançamento: uma linha pequena embaixo das datas, nada de campo grande */
-.hora-l { display: flex; align-items: center; gap: 6px; margin: 8px 4px 0; font-size: 12.5px; color: var(--dim) }
-.hora-l svg { flex: none }
-.hora-l b { color: var(--mut); font-weight: 600 }
-.hora-alt { position: relative; color: var(--acc-hi); font-weight: 600; background: none; border: 0; padding: 4px 2px; font: inherit; font-weight: 600; cursor: pointer }
 
 /* v2.69 · destaque do dia (Início) */
 .hj { margin-top: 12px; background: var(--card); border: 1px solid var(--line); border-radius: var(--r); overflow: hidden }
