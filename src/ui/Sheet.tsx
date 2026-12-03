@@ -1,6 +1,6 @@
 import { animate, AnimatePresence, m, useMotionValue, useTransform } from 'motion/react';
 import { MontadaVisivel } from './Lista';
-import { createContext, useContext, useEffect, useId, useRef, type ReactNode } from 'react';
+import { createContext, useContext, useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { closeSheet, pedirFechar, useUI } from '../store';
 import { ITrash } from './Icons';
 import { spring, springSheet } from './motion';
@@ -11,7 +11,7 @@ export function SheetHost() {
   return (
     <AnimatePresence presenceAffectsLayout={false}>
       {/* v2.69.4: a janela já sobe com a lista pronta (a subida é a entrada; cascada por dentro parecia "carregando") */}
-      {sheet && <SheetFrame key={sheet.key} k={sheet.key}><MontadaVisivel.Provider value={false}>{sheet.node}</MontadaVisivel.Provider></SheetFrame>}
+      {sheet && <SheetFrame key={sheet.key} k={sheet.key} rolagem={sheet.rolagem}><Voltou.Provider value={!!sheet.voltou}><MontadaVisivel.Provider value={false}>{sheet.node}</MontadaVisivel.Provider></Voltou.Provider></SheetFrame>}
     </AnimatePresence>
   );
 }
@@ -24,6 +24,9 @@ const FLICK_MIN = 48;
 const START_DIST = 10;
 
 const SheetKey = createContext(0);
+const Voltou = createContext(false);
+/** esta janela reapareceu porque a de cima fechou (voltar), e não foi aberta agora */
+export const useVoltou = () => useContext(Voltou);
 
 /**
  * A janela tem coisa digitada e não salva? Enquanto `sujo` for verdadeiro, fechar pelo
@@ -41,12 +44,25 @@ export function useRascunho(sujo: boolean) {
  * está no topo), pela alça, tocando fora ou no Cancelar. Nada é salvo ao fechar — por isso,
  * com coisa digitada (useRascunho), pergunta antes de descartar.
  */
-function SheetFrame({ children, k }: { children: ReactNode; k: number }) {
+function SheetFrame({ children, k, rolagem }: { children: ReactNode; k: number; rolagem?: number }) {
   const confirmar = useUI((s) => s.confirmarSaida);
   const offset = useMotionValue(0);
   const veil = useTransform(offset, [0, 500], [1, 0.15]);
   const bodyRef = useRef<HTMLDivElement>(null);
   const grabRef = useRef<HTMLDivElement>(null);
+
+  // voltou pra esta janela: no mesmo ponto em que estava (as listas montam aos poucos — tenta por alguns quadros)
+  useEffect(() => {
+    if (!rolagem) return;
+    let n = 0, id = 0;
+    const ir = () => {
+      const el = bodyRef.current?.querySelector<HTMLElement>('[data-scroll]');
+      if (el) el.scrollTop = rolagem;
+      if ((!el || Math.abs(el.scrollTop - rolagem) > 2) && ++n < 20) id = requestAnimationFrame(ir);
+    };
+    ir();
+    return () => cancelAnimationFrame(id);
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     document.documentElement.classList.add('sheet-open');
@@ -115,7 +131,7 @@ function SheetFrame({ children, k }: { children: ReactNode; k: number }) {
         <m.div className="veil" style={{ opacity: veil }} onClick={pedirFechar} />
       </m.div>
       <m.div className="sheet-pos" variants={{ hidden: { y: '100%', transition: { duration: 0.26, ease: [0.32, 0, 0.67, 0] } }, shown: { y: 0 } }} transition={springSheet}>
-        <m.div className="sheet" role="dialog" aria-modal="true" style={{ y: offset }}>
+        <m.div className="sheet" role="dialog" aria-modal="true" style={{ y: offset }} data-sheet={k}>
           <div className="grab-zone" ref={grabRef}><div className="grab" /></div>
           <div className="sheet-body" ref={bodyRef}><SheetKey.Provider value={k}>{children}</SheetKey.Provider></div>
           <AnimatePresence>
@@ -137,10 +153,24 @@ function SheetFrame({ children, k }: { children: ReactNode; k: number }) {
 }
 
 /** Cabeçalho padrão: Cancelar · título · lixeira (quando o item já existe). */
+/** "‹ Faturas": o nome da janela de baixo, curto (sem o " · cartão"; "Fatura de dez/26" → "Fatura") — cabe ao lado
+ * do título sem encostar; longo demais vira "Voltar". */
+const rotuloVoltar = (t?: string) => {
+  const x = (t ?? '').split(' · ')[0].trim();
+  const w = x.split(' ')[0];
+  return x && x.length <= 8 ? x : w && w.length <= 8 ? w : 'Voltar';
+};
+
 export function SheetHeader({ title, onDelete, voltar }: { title: string; onDelete?: () => void; voltar?: { label: string; onClick: () => void } }) {
+  const k = useContext(SheetKey);
+  useEffect(() => { if (k) useUI.getState().setTitulo(k, title); }, [k, title]);
+  // v2.70: aberta de dentro de outra janela → o botão volta pra ela (fechar também volta)
+  // lido uma vez ao abrir: durante a animação de saída o rótulo não troca pra "Cancelar"
+  const [anterior] = useState(() => { const s = useUI.getState(); return k && s.sheet?.key === k ? s.pilha[s.pilha.length - 1] : undefined; });
+  const volta = voltar ?? (anterior ? { label: rotuloVoltar(anterior.titulo), onClick: pedirFechar } : undefined);
   return (
     <div className="sheet-head">
-      {voltar ? <button className="sh-btn" onClick={voltar.onClick}>‹ {voltar.label}</button> : <button className="sh-btn" onClick={pedirFechar}>Cancelar</button>}
+      {volta ? <button className="sh-btn sh-volta" onClick={volta.onClick}>‹ {volta.label}</button> : <button className="sh-btn" onClick={pedirFechar}>Cancelar</button>}
       <h3>{title}</h3>
       {onDelete ? (
         <m.button whileTap={{ scale: 0.88 }} className="sh-btn del" onClick={onDelete} aria-label="Apagar"><ITrash /></m.button>

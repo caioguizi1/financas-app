@@ -60,6 +60,15 @@ export function faturasAtuais(D: Data, c: Cartao, hoje: ISODate): Fatura[] {
   return out;
 }
 
+/**
+ * v2.70: a última fatura que já fechou — a que você paga agora (vence em breve) ou, depois de paga,
+ * a que acabou de sair da conta. Continua à mão até a próxima fechar.
+ */
+export function ultimaFechada(D: Data, c: Cartao, hoje: ISODate): Fatura & { paga: boolean } {
+  const f = fatura(D, c, vencReal(c, outroCiclo(c, cicloCartao(c, hoje), -1)), 'fechada');
+  return { ...f, paga: f.vencimento < hoje || (f.antecipada && f.pagaEm <= hoje) };
+}
+
 /** Lançamento de ajuste pra que a fatura do app bata com o valor real do banco. */
 export function ajusteFatura(f: Fatura, real: number): Lancamento | null {
   const diff = real - f.total;

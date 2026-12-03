@@ -5,7 +5,7 @@ import { today } from '../lib/dates';
 import { EXTRAS, type ExtraModelo } from '../lib/extras';
 import { brl, uid } from '../lib/money';
 import type { Lancamento } from '../lib/types';
-import { closeSheet, getData, openSheet, restore, mutate, toast } from '../store';
+import { closeSheet, getData, openSheet, restore, mutate, toast, trocarSheet } from '../store';
 import { Button, Segmented, Stepper } from '../ui/Controls';
 import { SheetHeader, useRascunho } from '../ui/Sheet';
 import { QuickAdd } from './QuickAdd';
@@ -21,7 +21,7 @@ export function ExtraSheet({ k, rascunho }: { k?: string; rascunho?: RascunhoExt
   const [modelo, setModelo] = useState<ExtraModelo | undefined>(() => EXTRAS.find((e) => e.k === k));
   useRascunho(!modelo && !!rascunho && (rascunho.valor > 0 || !!rascunho.desc.trim()));
   if (!modelo) {
-    const voltar = rascunho ? { label: 'Voltar', onClick: () => openSheet(<QuickAdd inicial={{ tipo: 'entrada', valor: rascunho.valor, desc: rascunho.desc, data: rascunho.data }} />) } : undefined;
+    const voltar = rascunho ? { label: 'Voltar', onClick: () => trocarSheet(<QuickAdd inicial={{ tipo: 'entrada', valor: rascunho.valor, desc: rascunho.desc, data: rascunho.data }} />) } : undefined;
     return (
       <>
         <SheetHeader title="Recebimento extra" voltar={voltar} />

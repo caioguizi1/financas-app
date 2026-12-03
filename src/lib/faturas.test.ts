@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { pagamentoCartao, projecao } from './engine';
-import { agruparFaturas, ajusteFatura, diaDoCiclo, faturasAtuais, fechamentoDe } from './faturas';
+import { agruparFaturas, ajusteFatura, diaDoCiclo, faturasAtuais, fechamentoDe, ultimaFechada } from './faturas';
 import { eventosEntre } from './engine';
 import type { Data } from './types';
 
@@ -113,5 +113,29 @@ describe('histórico de faturas', () => {
       lancamentos: [l('set', '2026-08-20', 1000), l('nov', '2026-10-20', 2000), l('dez', '2026-11-20', 3000)] } as never;
     const fs = faturasAnteriores(D, pp, '2026-11-24');
     expect(fs.map((f) => [f.vencimento, f.total])).toEqual([['2026-11-15', 2000], ['2026-09-15', 1000]]);
+  });
+});
+
+describe('v2.70 · última fatura fechada (a que se paga agora, e depois a que acabou de sair)', () => {
+  const laranja = { id: 'la', nome: 'Laranja', fechamento: 30, vencimento: 7 };
+  const D = base({ cartoes: [laranja], lancamentos: [
+    { id: 'a', tipo: 'saida', valor: 10_000, cat: 'mercado', data: '2026-11-10', desc: 'Mercado', cartaoId: 'la', parcelas: 1, criado: 1, meio: 'credito' },
+    { id: 'b', tipo: 'saida', valor: 4_000, cat: 'comida', data: '2026-12-02', desc: 'Café', cartaoId: 'la', parcelas: 1, criado: 2, meio: 'credito' },
+  ] });
+  it('fechou e ainda não venceu: a de dezembro, a pagar (a compra de 02/12 fica na de janeiro)', () => {
+    const f = ultimaFechada(D, laranja, '2026-12-03');
+    expect([f.vencimento, f.paga, f.total]).toEqual(['2026-12-07', false, 10_000]);
+    expect(f.itens.map((e) => e.ref)).toEqual(['a']);
+  });
+  it('paga antes do vencimento: continua a mesma, marcada como paga', () => {
+    const pago = pagarFatura(D, laranja, '2026-12-07', '2026-12-03');
+    expect(ultimaFechada(pago, laranja, '2026-12-03').paga).toBe(true);
+  });
+  it('depois do vencimento, até a próxima fechar, segue sendo a de dezembro (paga)', () => {
+    const f = ultimaFechada(D, laranja, '2026-12-20');
+    expect([f.vencimento, f.paga]).toEqual(['2026-12-07', true]);
+  });
+  it('quando a próxima fecha, passa a ser ela', () => {
+    expect(ultimaFechada(D, laranja, '2027-01-02').vencimento).toBe('2027-01-07');
   });
 });

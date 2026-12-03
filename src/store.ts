@@ -141,9 +141,20 @@ export interface Toast { id: number; msg: string; undo?: () => void }
 interface UIStore {
   tab: Tab;
   setTab: (t: Tab) => void;
-  sheet: { key: number; node: ReactNode } | null;
+  sheet: { key: number; node: ReactNode; titulo?: string; rolagem?: number; voltou?: boolean } | null;
+  /** v2.70: janelas abertas por baixo da atual (abrir uma de dentro da outra empilha; fechar volta pra anterior,
+   * no mesmo ponto da rolagem) */
+  pilha: { node: ReactNode; titulo?: string; rolagem?: number }[];
+  /** abre por cima: a atual fica guardada e volta quando esta fechar */
   openSheet: (node: ReactNode) => void;
+  /** troca a atual sem empilhar (passos do mesmo fluxo: rascunho → recebimento extra, simular → lançar) */
+  trocarSheet: (node: ReactNode) => void;
+  /** fecha a atual e volta pra anterior (se houver) */
   closeSheet: () => void;
+  /** fecha todas (ir pra uma aba, ver no gráfico, apagar o item que as de baixo mostravam) */
+  fecharTudo: () => void;
+  /** o cabeçalho registra o título da janela: vira o "‹ Voltar" da próxima */
+  setTitulo: (key: number, titulo: string) => void;
   /** partes da janela aberta com coisa digitada e não salva ("key:parte") */
   sujos: ReadonlySet<string>;
   setSujo: (key: number, parte: string, sujo: boolean) => void;
@@ -171,12 +182,24 @@ interface UIStore {
 }
 
 let seq = 0;
+/** onde a janela estava rolada (pra voltar no mesmo ponto) */
+const rolagemDa = (key: number) => (typeof document === 'undefined' ? 0 : document.querySelector(`[data-sheet="${key}"] [data-scroll]`)?.scrollTop ?? 0);
 export const useUI = create<UIStore>((set, get) => ({
   tab: 'home',
   setTab: (tab) => { encerrarAbertura(); set({ tab }); },
   sheet: null,
-  openSheet: (node) => set({ sheet: { key: ++seq, node }, sujos: new Set(), confirmarSaida: false }),
-  closeSheet: () => set({ sheet: null, sujos: new Set(), confirmarSaida: false }),
+  pilha: [],
+  openSheet: (node) => set((s) => ({
+    pilha: s.sheet ? [...s.pilha, { node: s.sheet.node, titulo: s.sheet.titulo, rolagem: rolagemDa(s.sheet.key) }].slice(-8) : [],
+    sheet: { key: ++seq, node }, sujos: new Set(), confirmarSaida: false,
+  })),
+  trocarSheet: (node) => set({ sheet: { key: ++seq, node }, sujos: new Set(), confirmarSaida: false }),
+  closeSheet: () => set((s) => {
+    const ant = s.pilha[s.pilha.length - 1];
+    return { sheet: ant ? { key: ++seq, node: ant.node, titulo: ant.titulo, rolagem: ant.rolagem, voltou: true } : null, pilha: s.pilha.slice(0, -1), sujos: new Set(), confirmarSaida: false };
+  }),
+  fecharTudo: () => set({ sheet: null, pilha: [], sujos: new Set(), confirmarSaida: false }),
+  setTitulo: (key, titulo) => set((s) => (s.sheet?.key === key && s.sheet.titulo !== titulo ? { sheet: { ...s.sheet, titulo } } : {})),
   sujos: new Set(),
   setSujo: (key, parte, sujo) => set((s) => {
     const id = `${key}:${parte}`;
@@ -205,6 +228,8 @@ export const useUI = create<UIStore>((set, get) => ({
 }));
 
 export const openSheet = (n: ReactNode) => useUI.getState().openSheet(n);
+export const trocarSheet = (n: ReactNode) => useUI.getState().trocarSheet(n);
+export const fecharTudo = () => useUI.getState().fecharTudo();
 /** destaque no gráfico do Início: pontos marcados e trechos sombreados */
 export interface Destaque {
   /** de qual cartão veio: dá o título do modo e o "Detalhes" reabre o detalhe certo */

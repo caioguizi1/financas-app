@@ -22,7 +22,7 @@ const fmt = (iso: string) => `${dm(iso)}/${iso.slice(2, 4)}`;
 type Filtro = 'todas' | Parte | 'credito';
 const COR: Record<Parte, string> = { mes: 'var(--fp-1)', novas: 'var(--fp-2)', antigas: 'var(--fp-3)', puladas: 'var(--fp-4)', fixos: 'var(--fp-5)', naoLanc: 'var(--fp-6)' };
 
-export function FaturaPassadaSheet({ cartaoId, venc, voltar }: { cartaoId: string; venc: string; voltar?: () => void }) {
+export function FaturaPassadaSheet({ cartaoId, venc }: { cartaoId: string; venc: string }) {
   const D = useData();
   const [filtro, setFiltro] = useState<Filtro>('todas');
   const [ordem, setOrdem] = useState('data');
@@ -52,7 +52,7 @@ export function FaturaPassadaSheet({ cartaoId, venc, voltar }: { cartaoId: strin
 
   return (
     <div className="sl">
-      <SheetHeader title={`Fatura de ${mesCurto(monthKey(venc))}`} voltar={voltar ? { label: 'Faturas', onClick: voltar } : undefined} />
+      <SheetHeader title={`Fatura de ${mesCurto(monthKey(venc))}`} />
       <div className="sl-mid" data-scroll>
         <div className="fp-head">
           <CartaoMini c={c} />

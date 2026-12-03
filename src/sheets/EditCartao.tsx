@@ -3,7 +3,7 @@ import { dm, today } from '../lib/dates';
 import { ajusteFatura, faturasAtuais } from '../lib/faturas';
 import { brl, uid } from '../lib/money';
 import type { Cartao, Lancamento } from '../lib/types';
-import { closeSheet, getData, mutate, openSheet, withUndo } from '../store';
+import { closeSheet, getData, mutate, withUndo, fecharTudo, trocarSheet } from '../store';
 import { SheetHeader, useRascunho } from '../ui/Sheet';
 import { Button, DayGrid } from '../ui/Controls';
 import { ValueRows } from '../ui/ValueRows';
@@ -51,7 +51,7 @@ export function EditCartao({ cartao }: { cartao?: Cartao }) {
     closeSheet();
   };
   const apagar = () => {
-    closeSheet();
+    fecharTudo(); // as janelas de baixo (carteira, faturas) mostravam este cartão
     withUndo(`Cartão ${c.nome} apagado`, (d) => ({ ...d, cartoes: d.cartoes.filter((x) => x.id !== c.id) }));
   };
 
@@ -85,7 +85,7 @@ export function EditCartao({ cartao }: { cartao?: Cartao }) {
           </>
         )}
         {!novo && (
-          <Button kind="ghost" style={{ marginTop: 12 }} disabled={sujo && !ok} onClick={() => { if (sujo) salvar(); openSheet(<FaturasSheet cartaoId={cartao!.id} />); }}>{sujo ? 'Salvar e ver as compras de cada fatura' : 'Ver compras de cada fatura e data de pagamento'}</Button>
+          <Button kind="ghost" style={{ marginTop: 12 }} disabled={sujo && !ok} onClick={() => { if (sujo) salvar(); trocarSheet(<FaturasSheet cartaoId={cartao!.id} />); }}>{sujo ? 'Salvar e ver as compras de cada fatura' : 'Ver compras de cada fatura e data de pagamento'}</Button>
         )}
       </div>
       <div className="sl-foot">

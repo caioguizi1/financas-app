@@ -7,7 +7,7 @@ import { dm } from '../lib/dates';
 import { brl } from '../lib/money';
 import { datasPagamento, rotuloOpcao, simular, type OpcaoSim, type Veredito } from '../lib/simulador';
 import { sugerir } from '../lib/smart';
-import { closeSheet, getData, openSheet, useUI } from '../store';
+import { getData, useUI, fecharTudo, trocarSheet } from '../store';
 import { Button, Chip } from '../ui/Controls';
 import { CartaoMini, Ico } from '../ui/Ico';
 import { AmountDisplay, Keypad, TecladoRecolhivel, useTeclado } from '../ui/Money';
@@ -46,11 +46,11 @@ export function Simulador() {
     if (!sim || !sel) return;
     manter.current = true;
     useUI.getState().setSim({ ...sim, opcoes: [sel] });
-    closeSheet();
+    fecharTudo();
   };
   const lancar = (o: OpcaoSim) => {
     manter.current = false;
-    openSheet(<QuickAdd inicial={{ valor, desc: desc.trim(), cat: sug?.cat ?? '', cartaoId, parcelas: o.parcelas, meio: cartaoId ? 'credito' : 'pix' }} />);
+    trocarSheet(<QuickAdd inicial={{ valor, desc: desc.trim(), cat: sug?.cat ?? '', cartaoId, parcelas: o.parcelas, meio: cartaoId ? 'credito' : 'pix' }} />);
   };
 
   return (

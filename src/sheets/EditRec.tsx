@@ -9,7 +9,7 @@ import { aplicarAlteracao, cancelarVersao, encerrar as encerrarRec, identidadeNa
 import { VigenciaPicker } from './Renda';
 import { uid } from '../lib/money';
 import type { Recorrente, Tipo } from '../lib/types';
-import { closeSheet, getData, mutate, openSheet, toast, withUndo } from '../store';
+import { closeSheet, getData, mutate, openSheet, toast, withUndo, fecharTudo } from '../store';
 import { SheetHeader, useRascunho } from '../ui/Sheet';
 import { Button, Chip, DayGrid, Segmented } from '../ui/Controls';
 import { DIAS_SEMANA, DIAS_SEMANA_CURTO, MES_CURTO, freqDe, quando, type Freq } from '../lib/recorrencia';
@@ -111,7 +111,7 @@ export function EditRec({ rec, tipo = 'saida' }: { rec?: Draft; tipo?: Tipo }) {
     toast(novo ? 'Fixo adicionado' : ehAgendada ? `Mudança de ${mesCurto(rec!.inicio!)} atualizada` : mudouRegra && vig !== 'sempre' ? `Atualizado a partir de ${mesCurto(vig)}` : 'Atualizado');
   };
   const apagar = () => {
-    closeSheet();
+    fecharTudo();
     const serie = serieDe(r as Recorrente);
     withUndo(`"${r.desc}" apagado`, (d) => ({ ...d, recorrentes: d.recorrentes.filter((x) => serieDe(x) !== serie) }));
   };

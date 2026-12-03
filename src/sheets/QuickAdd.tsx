@@ -7,7 +7,7 @@ import { addDays, dateOf, diaLabel, dm, mesCurto, monthKey, parse, today } from 
 import { cicloCartao, cicloDoVenc, fechaReal, outroCiclo, vencReal } from '../lib/engine';
 import { brl, uid } from '../lib/money';
 import type { Lancamento, Meio, Recorrente } from '../lib/types';
-import { closeSheet, getData, mutate, openSheet, restore, toast, withUndo } from '../store';
+import { closeSheet, getData, mutate, restore, toast, withUndo, trocarSheet } from '../store';
 import { Button, Chip, Segmented, Stepper } from '../ui/Controls';
 import { AmountDisplay, Keypad, TecladoRecolhivel, useTeclado } from '../ui/Money';
 import { useRascunho } from '../ui/Sheet';
@@ -281,7 +281,7 @@ export function QuickAdd({ lanc, inicial }: { lanc?: Lancamento; inicial?: Parti
           <div className="lab">Isso se repete?</div>
           <div className="chips">
             <Chip on={fixo} onClick={() => { if (!fixo && meio === 'pixparc') setMeio('pix'); setFixo((v) => !v); }}><Ico n="fixo" size={16} />{fixo ? rotuloFixo : 'Repete (fixo)'}</Chip>
-            {novo && l.tipo === 'entrada' && <Chip onClick={() => openSheet(<ExtraSheet rascunho={{ valor: l.valor, desc: l.desc, data: l.data }} />)}><CatGlyph cat="extra" ico="🎁" />13º, PLR, férias…</Chip>}
+            {novo && l.tipo === 'entrada' && <Chip onClick={() => trocarSheet(<ExtraSheet rascunho={{ valor: l.valor, desc: l.desc, data: l.data }} />)}><CatGlyph cat="extra" ico="🎁" />13º, PLR, férias…</Chip>}
           </div>
           {fixo && (
             <>

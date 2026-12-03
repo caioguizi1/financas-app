@@ -5,7 +5,7 @@
 import type { Ponto } from '../lib/engine';
 import { brl } from '../lib/money';
 import { folgaApertada, quantoFalta, type FolgaApertada, type QuantoFalta as QF } from '../lib/quantoFalta';
-import { closeSheet, openSheet, useUI } from '../store';
+import { openSheet, useUI, fecharTudo } from '../store';
 import { Ico } from './Ico';
 import { SheetHeader } from './Sheet';
 
@@ -55,7 +55,7 @@ export function FolgaSheet({ fut }: { fut: Ponto[] }) {
   const f = folgaApertada(fut);
   if (!f) return <><SheetHeader title="Folga apertada" /><p className="mut">A folga não está mais apertada.</p></>;
   const ver = () => {
-    closeSheet();
+    fecharTudo();
     const ui = useUI.getState();
     ui.setVisao('futuro');
     ui.setMarcas({ modo: 'folga', titulo: 'Dia mais apertado', pontos: [{ d: f.dia, rot: `Mais apertado · ${brl(f.folga)} ${quando(fut, f.dia)}`, tipo: 'aperto' }], faixas: [] });
@@ -135,7 +135,7 @@ export function QuantoFaltaSheet({ fut, voltaPor }: { fut: Ponto[]; voltaPor?: s
       nota: q.trechos.length > 1 && j === iPior ? 'a mais funda · define o total' : undefined,
     }));
     const faixas = q.trechos.map((t) => ({ de: t.inicio.d, ate: t.volta?.d ?? fut[fut.length - 1].d }));
-    closeSheet();
+    fecharTudo();
     const ui = useUI.getState();
     ui.setVisao('futuro');
     ui.setMarcas({ modo: 'negativo', titulo: q.trechos.length > 1 ? `${q.trechos.length} vezes no negativo` : 'Dias no negativo', pontos, faixas });

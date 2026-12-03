@@ -35,6 +35,10 @@ test.describe('Mudança agendada de um fixo', () => {
     await sheet.locator('.sl-foot button', { hasText: 'Salvar' }).click();
     await page.waitForTimeout(600);
     expect((await versoes()).map((v) => [v.inicio, v.fim ?? null, v.cartaoId ?? null])).toEqual([['2026-01', '2026-11', null], ['2026-12', null, 'laranja']]);
+    // v2.70: a mudança foi aberta de dentro do fixo → salvar volta pro fixo, já com a mudança nova
+    await expect(sheet.locator('.agend')).toContainText('Cartão Laranja');
+    await sheet.locator('.sheet-head .sh-btn').first().click(); await page.waitForTimeout(500);
+    await expect(sheet).toHaveCount(0);
     await expect(linha).toContainText('muda em dez/26: Cartão Laranja');
     // cancela pela própria tela do fixo
     await linha.click();

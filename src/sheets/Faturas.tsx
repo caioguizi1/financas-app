@@ -40,7 +40,7 @@ export function FaturasSheet({ cartaoId }: { cartaoId: string }) {
   const importadas = c ? doCartao(D, c.id) : [];
   const vals = (x: (typeof importadas)[number]) => valores(D, x);
   const anteriores = c ? faturasAnteriores(D, c, hoje) : [];
-  const abrir = (venc: string) => openSheet(<FaturaPassadaSheet cartaoId={sel} venc={venc} voltar={() => openSheet(<FaturasSheet cartaoId={sel} />)} />);
+  const abrir = (venc: string) => openSheet(<FaturaPassadaSheet cartaoId={sel} venc={venc} />);
   if (!c) return null;
 
   const mudou = D.cartoes.some((cc) => { const r = reaisPor[cc.id]; return !!r && faturasAtuais(D, cc, hoje).some((f, i) => r[i] !== f.total); });

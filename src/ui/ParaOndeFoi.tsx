@@ -10,7 +10,7 @@ import { addMonths, dm, MES, MESL, monthKey, today } from '../lib/dates';
 import { gastosDoMes, historicoCat, resumoGastos, type CatMes } from '../lib/gastosMes';
 import { brl } from '../lib/money';
 import { fatiasRosca } from '../lib/rosca';
-import { closeSheet, getData, openSheet, useData, useUI } from '../store';
+import { getData, openSheet, useData, useUI, fecharTudo } from '../store';
 import { Button } from './Controls';
 import { CatTile, COR_CAT } from './CatIco';
 import { Ico } from './Ico';
@@ -133,7 +133,7 @@ export function CategoriaMes({ cat, mk }: { cat: string; mk: string }) {
   const hist = historicoCat(D, cat, mk, hoje);
   const maxH = Math.max(1, ...hist.map((h) => h.total));
   const verNoExtrato = () => {
-    closeSheet();
+    fecharTudo();
     useUI.getState().pedirExtrato({ cat, mk });
     useUI.getState().setTab('extrato');
   };

@@ -4,7 +4,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { catN } from '../lib/categories';
 import { dm, mesCurto, monthKey, today } from '../lib/dates';
 import { projecao } from '../lib/engine';
-import { agruparFaturas, faturasAtuais } from '../lib/faturas';
+import { agruparFaturas, faturasAtuais, ultimaFechada } from '../lib/faturas';
 import { abrirImagem, corDoCartao, recortar, salvarImagem, useImagem, type Caixa, type FonteRecorte, useImagemUrl } from '../lib/imagens';
 import { Recorte } from '../ui/Recorte';
 import { IFile, IImage, IImport, IPencil, IReceipt } from '../ui/Icons';
@@ -15,7 +15,7 @@ import type { Cartao } from '../lib/types';
 import { brl } from '../lib/money';
 import { openSheet, toast, useData } from '../store';
 import { Button } from '../ui/Controls';
-import { SheetHeader } from '../ui/Sheet';
+import { SheetHeader, useVoltou } from '../ui/Sheet';
 import { Expande } from '../ui/Expande';
 import { spring, springSnappy } from '../ui/motion';
 import { EditCartao } from './EditCartao';
@@ -42,10 +42,15 @@ export function CardFace({ c, mini, valor, src }: { c: Cartao; mini?: boolean; v
   );
 }
 
+/** v2.70: o último cartão olhado — voltar de Faturas/Editar cai no mesmo cartão, não no 1º */
+let ultimoCartao: string | undefined;
+
 export function CarteiraSheet({ cartaoId }: { cartaoId?: string }) {
   const D = useData();
-  const ini = Math.max(0, D.cartoes.findIndex((c) => c.id === cartaoId));
+  const voltou = useVoltou();
+  const ini = Math.max(0, D.cartoes.findIndex((c) => c.id === (voltou ? ultimoCartao ?? cartaoId : cartaoId)));
   const [i, setI] = useState(ini);
+  useEffect(() => { ultimoCartao = D.cartoes[i]?.id; }, [i, D.cartoes]);
   const c = D.cartoes[Math.min(i, D.cartoes.length - 1)];
   // carrossel próprio: ao soltar, o cartão SEMPRE assenta no centro (a rolagem nativa às vezes parava no meio)
   const [cw, setCw] = useState(0);
@@ -152,13 +157,17 @@ function Detalhes({ c }: { c: Cartao }) {
     const aberta = fats.find((f) => f.status === 'aberta')!;
     const futuras = agruparFaturas(projecao(D, 220, t).evs.filter((e) => e.cartaoId === c.id && (e.venc ?? e.data) > aberta.vencimento), D.cartoes).slice(0, 6);
     const parcelas = parcelasAbertas(D, t).filter((p) => p.lanc.cartaoId === c.id);
-    return { fechada, aberta, futuras, parcelas };
+    // v2.70: a que já fechou (a pagar ou recém-paga) também tem a leitura — antes só a atual e as próximas
+    const ult = ultimaFechada(D, c, t);
+    const anterior = ult.itens.length ? ult : null;
+    return { fechada, aberta, futuras, parcelas, anterior };
   }, [D, c, t]);
 
   // fatura em foco: a aberta (padrão) ou um mês das próximas — recalculado a cada lançamento/importação
   const sel = (vencSel && v.futuras.find((f) => (f.venc ?? f.data) === vencSel)) || null;
+  const selAnt = !!vencSel && v.anterior?.vencimento === vencSel ? v.anterior : null;
   const foco = useMemo(() => {
-    const itens = sel ? sel.itens ?? [] : v.aberta.itens;
+    const itens = selAnt ? selAnt.itens : sel ? sel.itens ?? [] : v.aberta.itens;
     const compras = itens.filter((e) => e.valor < 0 && e.cat !== 'fatura' && !e.estimativa);
     const cats = new Map<string, number>();
     for (const e of compras) cats.set(e.cat, (cats.get(e.cat) ?? 0) - e.valor);
@@ -166,9 +175,9 @@ function Detalhes({ c }: { c: Cartao }) {
     const estimado = -itens.filter((e) => e.estimativa).reduce((a, e) => a + e.valor, 0);
     const manual = -itens.filter((e) => e.cat === 'fatura' && !e.estimativa).reduce((a, e) => a + e.valor, 0);
     const total = -itens.reduce((a, e) => a + e.valor, 0);
-    const venc = sel ? sel.venc ?? sel.data : v.aberta.vencimento;
+    const venc = selAnt ? selAnt.vencimento : sel ? sel.venc ?? sel.data : v.aberta.vencimento;
     return { compras, cats: [...cats.entries()].sort((a, b) => b[1] - a[1]), totCat, estimado, manual, total, venc, dicas: dicasDaFatura(D, c, venc, itens) };
-  }, [sel, v, D, c]);
+  }, [sel, selAnt, v, D, c]);
   const importadas = doCartao(D, c.id);
 
   const { fechada, aberta } = v;
@@ -235,11 +244,16 @@ function Detalhes({ c }: { c: Cartao }) {
         <button onClick={() => openSheet(<EditCartao cartao={c} />)}><span className="qa-i"><IPencil /></span>Editar</button>
       </div>
 
-      {v.futuras.length > 0 && (
+      {(v.futuras.length > 0 || v.anterior) && (
         <>
-          <div className="lab">Próximas faturas <span className="dim">· toque pra ver as compras</span></div>
+          <div className="lab">Faturas <span className="dim">· toque pra ver as compras</span></div>
           <div className="imp-meses fat-meses">
-            <button className={!sel ? 'on' : ''} onClick={() => escolherFatura(null)} aria-pressed={!sel}>
+            {v.anterior && (
+              <button className={selAnt ? 'on' : ''} onClick={() => escolherFatura(v.anterior!.vencimento)} aria-pressed={!!selAnt}>
+                <span className="mut">{mesCurto(monthKey(v.anterior.vencimento))} · {v.anterior.paga ? 'paga' : 'fechada'}</span><b className="num">{brl(v.anterior.total)}</b>
+              </button>
+            )}
+            <button className={!sel && !selAnt ? 'on' : ''} onClick={() => escolherFatura(null)} aria-pressed={!sel && !selAnt}>
               <span className="mut">Atual · {mesCurto(monthKey(aberta.vencimento))}</span><b className="num">{brl(aberta.total)}</b>
             </button>
             {v.futuras.map((f) => {
@@ -257,8 +271,8 @@ function Detalhes({ c }: { c: Cartao }) {
       {(foco.cats.length > 0 || foco.estimado > 0 || foco.manual > 0) && (
         <>
           <div className="lab fat-foco">
-            <span>{sel ? `Fatura de ${mesCurto(monthKey(foco.venc))}` : 'Nesta fatura'} <span className="dim">· {brl(foco.total)}</span></span>
-            {sel && <button className="inline-link" onClick={() => escolherFatura(null)}>← atual</button>}
+            <span>{selAnt ? `Fatura de ${mesCurto(monthKey(foco.venc))} · ${selAnt.paga ? 'paga' : 'fechada'}` : sel ? `Fatura de ${mesCurto(monthKey(foco.venc))}` : 'Nesta fatura'} <span className="dim">· {brl(foco.total)}</span></span>
+            {(sel || selAnt) && <button className="inline-link" onClick={() => escolherFatura(null)}>← atual</button>}
           </div>
           {foco.dicas.length > 0 && (
             <div className="fdicas">

@@ -202,7 +202,7 @@ function Fab() {
   return (
     // giro e toque em CSS (compositor): nada de JS por quadro competindo com a abertura da janela
     <button className={`fab ${sheetOpen ? 'x' : ''}`} aria-label={sheetOpen ? 'Fechar' : 'Lançar'}
-      onClick={() => (sheetOpen ? useUI.getState().closeSheet() : openSheet(<QuickAdd />))}>
+      onClick={() => (sheetOpen ? useUI.getState().fecharTudo() : openSheet(<QuickAdd />))}>
       <IPlus />
     </button>
   );

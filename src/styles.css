@@ -789,6 +789,7 @@ html { touch-action: manipulation }
 .fat-it .num.pos { color: var(--in) }
 .fat-hist .fat-mais { justify-content: center; color: var(--acc-hi); font-weight: 600 }
 .sheet-head .sh-btn { white-space: nowrap }
+.sheet-head .sh-volta { padding: 0 4px; margin-left: 4px; max-width: 100%; overflow: hidden; text-overflow: ellipsis } /* v2.70: "‹ Carteira" cabe na coluna */
 
 /* ===== análise da fatura (v2.28) ===== */
 :root { --fp-1: #9085e9; --fp-2: #d95926; --fp-3: #3987e5; --fp-4: #c98500; --fp-5: #d55181; --fp-6: #8e89a6 }
