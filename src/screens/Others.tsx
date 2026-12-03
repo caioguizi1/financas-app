@@ -18,6 +18,7 @@ import { EditCartao } from '../sheets/EditCartao';
 import { EditRec } from '../sheets/EditRec';
 import { AjustarSaldo, EditNome, OndeFicamSheet } from '../sheets/Misc';
 import { ondeFicamOsDados } from '../lib/armazenamento';
+import { horaDoLanc, porHoraDesc } from '../lib/hora';
 import { abrirPreviaBoasVindas } from '../ui/BoasVindas';
 import { Button, Chip, Segmented } from '../ui/Controls';
 import { catN } from '../lib/categories';
@@ -142,6 +143,8 @@ export function Extrato() {
     // compras no cartão no dia da compra: só informativo (saem da conta no vencimento da fatura)
     comprasNoCartao(D, ini, fim).filter((x) => !cat || x.l.cat === cat).forEach((x) => diaDe(x.l.data).cartao.push(x));
     fixosNoCartao(D, ini, fim).filter((x) => !cat || x.r.cat === cat).forEach((x) => diaDe(x.data).fixos.push(x));
+    // v2.69: dentro do dia, o que tem hora vem primeiro, da mais recente pra mais antiga
+    for (const x of dias.values()) { x.evs = porHoraDesc(x.evs, (e) => e.hora); x.cartao = porHoraDesc(x.cartao, (y) => horaDoLanc(y.l)); }
     const todos = [...dias.values()].sort((a, b) => (a.d < b.d ? 1 : -1));
     // v2.67 · mês atual: o que ainda vai acontecer (depois de hoje) no "Previsto", o mais próximo primeiro;
     // abaixo, hoje e o que já passou, do mais novo pro mais velho

@@ -47,6 +47,8 @@ test.describe('Início · Pra não ficar negativo', () => {
 
     await sh.getByRole('button', { name: 'Ver no gráfico' }).click();
     await expect(page.locator('.sheet')).toHaveCount(0);
+    // v2.69: rola de verdade até o gráfico (antes a rolagem se perdia com a janela fechando)
+    await expect(page.locator('main.on .chart')).toBeInViewport({ ratio: 0.8 });
     const marcas = page.locator('main.on .chart .ch-marca');
     await expect(marcas.first()).toBeVisible();
     await page.waitForTimeout(600); // fim da animação de entrada

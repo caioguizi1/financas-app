@@ -1374,3 +1374,23 @@ html.bv-previa-on body { overflow: hidden }
   .bv-pilares { margin-bottom: 10px; gap: 6px } .bv-pilares li { padding: 5px 10px; font-size: 12.5px }
 }
 @keyframes bv-gira-p { 0%, 100% { transform: scale(.78) rotate(-11deg) } 25% { transform: scale(.78) rotate(4deg) } 50% { transform: scale(.78) rotate(12deg) } 75% { transform: scale(.78) rotate(-4deg) } }
+
+/* v2.69 · hora do lançamento: uma linha pequena embaixo das datas, nada de campo grande */
+.hora-l { display: flex; align-items: center; gap: 6px; margin: 8px 4px 0; font-size: 12.5px; color: var(--dim) }
+.hora-l svg { flex: none }
+.hora-l b { color: var(--mut); font-weight: 600 }
+.hora-alt { position: relative; color: var(--acc-hi); font-weight: 600; background: none; border: 0; padding: 4px 2px; font: inherit; font-weight: 600; cursor: pointer }
+
+/* v2.69 · destaque do dia (Início) */
+.hj { margin-top: 12px; background: var(--card); border: 1px solid var(--line); border-radius: var(--r); overflow: hidden }
+[data-theme='light'] .hj { box-shadow: 0 1px 2px rgba(35, 25, 80, 0.04) }
+.hj-h { width: 100%; display: flex; align-items: center; justify-content: space-between; padding: 11px 16px 4px; background: none; border: 0; font: inherit; color: var(--text); cursor: pointer; font-size: 13px; font-weight: 650; text-transform: uppercase; letter-spacing: .05em }
+.hj-dia { color: var(--dim); font-weight: 550; text-transform: none; letter-spacing: 0 }
+.hj-ver { display: flex; align-items: center; gap: 2px; color: var(--acc-hi); font-size: 13px; font-weight: 600; text-transform: none; letter-spacing: 0 }
+.hj-it { width: 100%; display: flex; align-items: center; gap: 12px; padding: 10px 16px 12px; background: none; border: 0; font: inherit; color: var(--text); text-align: left; cursor: pointer }
+.hj-it + .hj-it { border-top: 1px solid var(--line); padding-top: 12px }
+.hj-it:active, .hj-h:active { background: var(--card2) }
+.hj-m { flex: 1; min-width: 0; display: grid; gap: 2px }
+.hj-t { font-size: 16px; font-weight: 650; line-height: 1.25; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere }
+.hj-s { font-size: 12.5px; color: var(--mut) }
+.hj-v { font-size: 18px; font-weight: 700; white-space: nowrap; letter-spacing: -0.01em }

@@ -1,4 +1,5 @@
 import { addDays, dateOf, daysInMonth, monthKey, parse, today } from './dates';
+import { horaDoLanc } from './hora';
 import { catN } from './categories';
 import { agrupado, ocorrencias, pagamentosAgrupados, pausado, reembolsosDoFixo } from './recorrencia';
 
@@ -145,6 +146,7 @@ function calcularEventos(D: Data, de: ISODate, ate: ISODate): Evento[] {
     const pd = parse(l.data);
     const qtd = Math.min(n, l.fimParcelas?.ate ?? n); // v2.64: antecipada/cancelada — as seguintes não acontecem
     const ciclo0 = c && !l.fatura ? cicloCartao(c, l.data) : undefined;
+    let hl: string | undefined; // v2.69: hora do lançamento (calculada só se alguma saída cair no dia da compra)
     for (let i = 0; i < qtd; i++) {
       const adiar = c ? 0 : l.adiar ?? 0;
       const compra = dateOf(pd.getFullYear(), pd.getMonth() + i + adiar, pd.getDate());
@@ -159,7 +161,7 @@ function calcularEventos(D: Data, de: ISODate, ate: ISODate): Evento[] {
         out.push({
           data: cash, valor: l.tipo === 'entrada' ? v : -v,
           desc: (l.desc || catN(l.cat)) + (n > 1 ? ` ${i + 1}/${n}` : ''),
-          cat: l.cat, ico: l.ico, ref: l.id, lanc: true, venc, ...(n > 1 ? { parcela: { i: i + 1, n } } : {}), ...(l.adiado && (!l.adiadoEm || venc === l.adiadoEm) ? { adiado: true } : {}), cartao: c?.nome ?? null, cartaoId: c?.id, criado: Math.max(l.criado || 0, pg?.ts ?? 0),
+          cat: l.cat, ico: l.ico, ref: l.id, lanc: true, venc, ...(cash === l.data && (hl ??= horaDoLanc(l) ?? '') ? { hora: hl } : {}), ...(n > 1 ? { parcela: { i: i + 1, n } } : {}), ...(l.adiado && (!l.adiadoEm || venc === l.adiadoEm) ? { adiado: true } : {}), cartao: c?.nome ?? null, cartaoId: c?.id, criado: Math.max(l.criado || 0, pg?.ts ?? 0),
         });
       }
     }

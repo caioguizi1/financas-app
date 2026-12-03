@@ -35,11 +35,25 @@ export async function aba(page: Page, nome: string) {
 }
 
 /** Abre o ＋ e digita o valor pelo teclado do app (que só aparece ao tocar no valor). */
+/**
+ * Abre o teclado do valor. Com a máquina carregada, o toque às vezes chega com a janela ainda subindo (o toque cai
+ * fora do valor e o teclado não abre — o teste ficava 1 min esperando a tecla). Confere e, se não abriu, toca de novo.
+ */
+export async function abrirTeclado(page: Page, modo: 'click' | 'tap' = 'click') {
+  const v = page.locator('.sheet .amount.tap').first();
+  await (modo === 'tap' ? v.tap() : v.click());
+  if (!(await page.locator('.sheet .tec').isVisible())) {
+    await page.waitForTimeout(400);
+    if (!(await page.locator('.sheet .tec').isVisible())) await (modo === 'tap' ? v.tap() : v.click());
+  }
+  await page.locator('.sheet .tec .key').first().waitFor();
+}
+
 export async function novoLancamento(page: Page, centavos: string, desc?: string) {
   await page.locator('.fab').click();
   await expect(page.locator('.sheet')).toBeVisible();
   await page.waitForTimeout(400);
-  await page.locator('.sheet .amount.tap').click();
+  await abrirTeclado(page);
   for (const k of centavos) await page.locator(`.sheet .key[aria-label="${k}"]`).click();
   await page.locator('.sheet .tec-ok').click();
   if (desc) await page.locator('.sheet .smart-desc input').fill(desc);

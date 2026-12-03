@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { realista } from './dados';
-import { abrir } from './util';
+import { abrir, abrirTeclado } from './util';
 
 /**
  * v2.52 — relato do app real: editando uma compra, mudar para cartão parcelado e depois mexer no valor
@@ -22,7 +22,7 @@ test.describe('O valor digitado se mantém', () => {
     await page.locator('.sheet .seg button', { hasText: 'Parcelado' }).tap();
     expect(await valor(page)).toBe(antes);
     // reabre o teclado (fechou ao tocar em "Parcelado") e digita
-    await page.locator('.sheet .amount.tap').first().tap();
+    await abrirTeclado(page, 'tap');
     await tecla(page, '5');
     const depois = await valor(page);
     const c2 = Math.round(Number(depois.replace(/[^\d,]/g, '').replace(',', '.')) * 100);
@@ -33,7 +33,7 @@ test.describe('O valor digitado se mantém', () => {
     // fechar e reabrir o teclado várias vezes não muda nada
     for (let i = 0; i < 3; i++) {
       await page.locator('.sheet .tec-ok').tap();
-      await page.locator('.sheet .amount.tap').first().tap();
+      await abrirTeclado(page, 'tap');
       await tecla(page, '0'); await tecla(page, 'Apagar');
       expect(await valor(page)).toBe(antes);
     }
@@ -46,7 +46,7 @@ test.describe('O valor digitado se mantém', () => {
     const antes = await valor(page);
     const cents = Math.round(Number(antes.replace(/[^\d,]/g, '').replace(',', '.')) * 100);
     await page.locator('.sheet .seg button', { hasText: 'Todo ano' }).tap();
-    await page.locator('.sheet .amount.tap').first().tap();
+    await abrirTeclado(page, 'tap');
     await tecla(page, '1');
     const c2 = Math.round(Number((await valor(page)).replace(/[^\d,]/g, '').replace(',', '.')) * 100);
     expect(c2).toBe(cents * 10 + 1);
@@ -57,7 +57,7 @@ test.describe('O valor digitado se mantém', () => {
   test('segurar o ⌫ limpa o valor; um toque só apaga o último dígito', async ({ page }) => {
     await abrir(page, realista());
     await page.locator('.fab').tap();
-    await page.locator('.sheet .amount.tap').first().tap();
+    await abrirTeclado(page, 'tap');
     for (const k of '21021') await tecla(page, k);
     await tecla(page, 'Apagar');
     expect(await valor(page)).toBe('R$21,02');

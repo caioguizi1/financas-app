@@ -19,6 +19,7 @@ import { trechoNegativo } from '../lib/insights';
 import { agruparFaturas } from '../lib/faturas';
 import { BalanceChart } from '../ui/Chart';
 import { DiaSheet } from '../sheets/Dia';
+import { DestaqueHoje } from '../ui/Destaque';
 import { setValoresOcultos, useValoresOcultos } from '../lib/oculto';
 import { FolgaSheet, QuantoFalta, QuantoFaltaSheet } from '../ui/QuantoFalta';
 import { Button } from '../ui/Controls';
@@ -140,6 +141,9 @@ export function Home() {
         )}
         <BalanceChart pts={vm.fut} onScrub={(i) => { setArrastando(i != null); setScrubI(i); }} onEnd={() => setArrastando(false)} sel={scrubI} ghost={sim?.opcoes[0].pts} marcas={marcas?.pontos} faixas={marcas?.faixas} />
       </m.div>
+
+      {/* v2.69: o maior que sai e o maior que entra hoje, fora do gráfico */}
+      {!sim && <DestaqueHoje evs={vm.p.evs} cartoes={D.cartoes} hoje={t} />}
 
       {sim ? (
         <div className="sim-ativo">

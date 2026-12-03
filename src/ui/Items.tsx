@@ -3,6 +3,7 @@ import { diaLabel, dm, MES, mesCurto, monthKey, today } from '../lib/dates';
 import { freqDe, porMes, quando } from '../lib/recorrencia';
 import { oQueMuda, serieDe } from '../lib/versions';
 import { brl } from '../lib/money';
+import { horaDoLanc } from '../lib/hora';
 import type { Cartao, Evento, ISODate, Lancamento, Recorrente } from '../lib/types';
 import { catN } from '../lib/categories';
 import { getData, openSheet, withUndo } from '../store';
@@ -60,7 +61,8 @@ export function EvItem({ e, showDate = true }: { e: Evento; showDate?: boolean }
     }
   };
   const sessoes = e.sessoes ? `${e.sessoes} ${e.sessoes === 1 ? 'sessão' : 'sessões'}${e.reembolso ? ` de ${MES[+e.reembolso.mk.slice(5) - 1]}` : ''}` : '';
-  const sub = [showDate ? diaLabel(e.data) : '', sessoes, e.itens ? `${e.itens.length} ${e.itens.length === 1 ? 'item' : 'itens'}` : e.cartao ? `${e.cartao}` : ''].filter(Boolean).join(' · ');
+  // v2.69: hora do lançamento, discreta, logo no começo ("14:32 · Itaú")
+  const sub = [showDate ? diaLabel(e.data) : '', e.hora && !e.itens ? e.hora : '', sessoes, e.itens ? `${e.itens.length} ${e.itens.length === 1 ? 'item' : 'itens'}` : e.cartao ? `${e.cartao}` : ''].filter(Boolean).join(' · ');
   return (
     // Fixos só editam daqui (apagar um fixo some de todos os meses — isso fica na aba Fixos)
     <SwipeRow id={`ev-${e.ref}-${e.data}`} onTap={edit} onEdit={edit} onDelete={e.lanc && !e.itens ? () => apagarLanc(e.ref) : undefined}>
@@ -87,7 +89,8 @@ export function CompraCartaoItem({ l, cartao, venc }: { l: Lancamento; cartao: C
   const f = l.fimParcelas;
   const quais = f ? (n - f.ate === 1 ? `${n}ª` : `${n - f.ate} parcelas`) : '';
   const fim = f ? `${quais} ${f.motivo === 'antecipada' ? 'antecipada' : 'cancelada'}${n - f.ate > 1 ? 's' : ''} ${f.em ? `em ${dm(f.em)}/${f.em.slice(2, 4)}` : `a partir de ${mesCurto(monthKey(f.venc))}`}` : '';
-  const sub = [cartao.nome, venc ? `fatura ${dm(venc)}` : '', n > 1 ? `${n}x de ${brl(Math.floor(l.valor / n))}` : '', fim].filter(Boolean).join(' · ').replace(/R\$ /g, 'R$\u00a0');
+  const h = horaDoLanc(l);
+  const sub = [h ?? '', cartao.nome, venc ? `fatura ${dm(venc)}` : '', n > 1 ? `${n}x de ${brl(Math.floor(l.valor / n))}` : '', fim].filter(Boolean).join(' · ').replace(/R\$ /g, 'R$\u00a0');
   return (
     <SwipeRow id={`cc-${l.id}`} onTap={edit} onEdit={edit} onDelete={() => apagarLanc(l.id)}>
       <div className="item no-cartao">

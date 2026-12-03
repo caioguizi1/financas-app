@@ -59,7 +59,7 @@ export function FolgaSheet({ fut }: { fut: Ponto[] }) {
     const ui = useUI.getState();
     ui.setVisao('futuro');
     ui.setMarcas({ modo: 'folga', titulo: 'Dia mais apertado', pontos: [{ d: f.dia, rot: `Mais apertado · ${brl(f.folga)} ${quando(fut, f.dia)}`, tipo: 'aperto' }], faixas: [] });
-    requestAnimationFrame(() => document.querySelector('main.on .chart')?.scrollIntoView({ behavior: 'smooth', block: 'center' }));
+    irProGrafico();
   };
   return (
     <>
@@ -74,6 +74,20 @@ export function FolgaSheet({ fut }: { fut: Ponto[] }) {
       <div className="sl-foot"><button className="btn primary" onClick={ver}><Ico n="futuro" size={18} />Ver no gráfico</button></div>
     </>
   );
+}
+
+/**
+ * v2.69 · Rolar até o gráfico só DEPOIS que a janela termina de fechar. Com a janela aberta a página fica travada
+ * (html.sheet-open) e o navegador descartava a rolagem — não aparecia porque o gráfico já estava quase à vista;
+ * com o destaque do dia embaixo do gráfico, "Ver no gráfico" deixava o gráfico fora da tela.
+ */
+function irProGrafico() {
+  const ir = () => requestAnimationFrame(() => document.querySelector('main.on .chart')?.scrollIntoView({ behavior: 'smooth', block: 'center' }));
+  const html = document.documentElement;
+  if (!html.classList.contains('sheet-open')) return ir();
+  const obs = new MutationObserver(() => { if (!html.classList.contains('sheet-open')) { obs.disconnect(); clearTimeout(t); ir(); } });
+  const t = setTimeout(() => { obs.disconnect(); ir(); }, 1200);
+  obs.observe(html, { attributes: true, attributeFilter: ['class'] });
 }
 
 /**
@@ -125,7 +139,7 @@ export function QuantoFaltaSheet({ fut, voltaPor }: { fut: Ponto[]; voltaPor?: s
     const ui = useUI.getState();
     ui.setVisao('futuro');
     ui.setMarcas({ modo: 'negativo', titulo: q.trechos.length > 1 ? `${q.trechos.length} vezes no negativo` : 'Dias no negativo', pontos, faixas });
-    requestAnimationFrame(() => document.querySelector('main.on .chart')?.scrollIntoView({ behavior: 'smooth', block: 'center' }));
+    irProGrafico();
   };
   return (
     <>

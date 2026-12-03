@@ -4,6 +4,7 @@ import { CAT_IN, CAT_OUT, catE, catN } from '../lib/categories';
 import { aprender, sugerir } from '../lib/smart';
 import { SmartDesc, SmartHint } from '../ui/Smart';
 import { addDays, dateOf, diaLabel, dm, mesCurto, monthKey, parse, today } from '../lib/dates';
+import { horaDoLanc, horaValida } from '../lib/hora';
 import { cicloCartao, cicloDoVenc, fechaReal, outroCiclo, vencReal } from '../lib/engine';
 import { brl, uid } from '../lib/money';
 import type { Lancamento, Meio, Recorrente } from '../lib/types';
@@ -140,6 +141,7 @@ export function QuickAdd({ lanc, inicial }: { lanc?: Lancamento; inicial?: Parti
     if (fixo) return salvarFixo();
     const final: Lancamento = { ...l, valor: total, cat, ico: ico !== catE(cat) ? ico : undefined, desc: l.desc.trim(), cartaoId: l.tipo === 'saida' && meio === 'credito' ? l.cartaoId : null, parcelas,
       meio: l.tipo === 'saida' ? meio : undefined, adiar: !cartao && parcelas > 1 ? desloc : undefined };
+    if (!final.hora) delete final.hora;
     closeSheet();
     if (novo) {
       const before = getData();
@@ -264,6 +266,23 @@ export function QuickAdd({ lanc, inicial }: { lanc?: Lancamento; inicial?: Parti
           <input type="date" value={l.data} onChange={(e) => e.target.value && set({ data: e.target.value })} className="date-overlay" />
         </label>
       </div>
+
+      {/* v2.69: hora automática (a de quando você salva), discreta; dá pra definir/alterar se precisar */}
+      {!fixo && (() => {
+        const auto = l.hora ? null : novo ? (l.data === today() ? 'agora' : null) : horaDoLanc({ ...l, hora: undefined, criado: lanc?.criado ?? 0, importado: lanc?.importado });
+        const mostra = l.hora ?? (auto === 'agora' ? null : auto);
+        return (
+          <div className="hora-l">
+            <Ico n="relogio" size={14} />
+            <span>{l.hora ? <>às <b>{l.hora}</b></> : auto === 'agora' ? 'Hora: agora' : mostra ? <>às <b>{mostra}</b></> : 'Sem horário'}</span>
+            <label className="hora-alt">
+              {l.hora || auto ? 'alterar' : 'definir'}
+              <input type="time" aria-label="Horário do lançamento" value={l.hora ?? (mostra || '')} onChange={(e) => set({ hora: horaValida(e.target.value) ? e.target.value : undefined })} className="date-overlay" />
+            </label>
+            {l.hora && <button type="button" className="hora-alt" onClick={() => set({ hora: undefined })}>{novo || !horaDoLanc({ ...l, hora: undefined, criado: lanc?.criado ?? 0, importado: lanc?.importado }) ? 'tirar' : 'voltar à automática'}</button>}
+          </div>
+        );
+      })()}
 
       {/* v2.53: data antes do saldo conferido com o banco — não mexe no saldo (já está nele); avisar em vez de calar */}
       <AnimatePresence presenceAffectsLayout={false} initial={false}>

@@ -100,6 +100,8 @@ export interface Lancamento {
   /** v2.65 · Esta é a cobrança da antecipação de outra compra (id dela) — some se a antecipação for desfeita. */
   antecipacaoDe?: string;
   criado: number;
+  /** v2.69 · hora definida por você ("HH:MM"); sem ela, vale a hora em que foi salvo (ver lib/hora). */
+  hora?: string;
 }
 
 export interface Saldo {
@@ -166,6 +168,8 @@ export interface Evento {
   /** Reembolso de um fixo (v2.54): de qual fixo e de qual mês de sessões. */
   reembolso?: { rec: string; mk: MonthKey };
   criado: number;
+  /** v2.69 · hora do lançamento, quando faz sentido mostrar (só no dia da compra e na saída da conta naquele dia). */
+  hora?: string;
 }
 
 /** Registro de uma importação de fatura (ou extrato). */
