@@ -1,5 +1,6 @@
+import { naAbertura } from '../lib/abertura';
 import { m } from 'motion/react';
-import { useEffect, useId, useRef } from 'react';
+import { useState, useEffect, useId, useRef } from 'react';
 import { MES, parse } from '../lib/dates';
 import type { Ponto } from '../lib/engine';
 
@@ -15,6 +16,7 @@ export interface FaixaGrafico { de: string; ate: string }
 
 export function BalanceChart({ pts, onScrub, onEnd, sel, ghost, marcas, faixas }: { pts: Ponto[]; onScrub: (i: number | null) => void; onEnd?: () => void; sel?: number | null; ghost?: Ponto[]; marcas?: MarcaGrafico[]; faixas?: FaixaGrafico[] }) {
   const id = useId().replace(/:/g, '');
+  const [abre] = useState(naAbertura); // v2.69.3: na abertura do app o gráfico já aparece desenhado
   const svgRef = useRef<SVGSVGElement>(null);
   const crossRef = useRef<SVGLineElement>(null);
   const n = pts.length;
@@ -70,7 +72,7 @@ export function BalanceChart({ pts, onScrub, onEnd, sel, ghost, marcas, faixas }
           <clipPath id={`b${id}`}><rect x="0" y={zeroY} width={W} height={H} /></clipPath>
           {/* revela a linha da esquerda pra direita. Não usar pathLength: com vector-effect=non-scaling-stroke
               o Safari ignora o pathLength e desenha o tracejado "1px 1px" literal (linha pontilhada/oca, cortada no fim). */}
-          <clipPath id={`r${id}`}><m.rect x="0" y="0" height={H} initial={{ width: 0 }} animate={{ width: W }} transition={{ duration: 1.1, ease: [0.22, 1, 0.36, 1] }} /></clipPath>
+          <clipPath id={`r${id}`}><m.rect x="0" y="0" height={H} initial={abre ? false : { width: 0 }} animate={{ width: W }} transition={{ duration: 1.1, ease: [0.22, 1, 0.36, 1] }} /></clipPath>
         </defs>
         {faixas?.map((f) => {
           const a = pts.findIndex((p) => p.d === f.de), b0 = pts.findIndex((p) => p.d === f.ate), b = b0 < 0 ? n - 1 : b0;
@@ -78,7 +80,7 @@ export function BalanceChart({ pts, onScrub, onEnd, sel, ghost, marcas, faixas }
         })}
         {ticks.map((i) => <line key={i} x1={sx(i)} x2={sx(i)} y1={PT} y2={H} className="ch-grade" strokeDasharray="2 3" vectorEffect="non-scaling-stroke" />)}
         {neg && <line x1="0" x2={W} y1={zeroY} y2={zeroY} className="ch-zero" strokeDasharray="3 3" vectorEffect="non-scaling-stroke" />}
-        <m.path d={area} fill={`url(#g${id})`} clipPath={`url(#a${id})`} initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.8, delay: 0.35 }} />
+        <m.path d={area} fill={`url(#g${id})`} clipPath={`url(#a${id})`} initial={abre ? false : { opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.8, delay: 0.35 }} />
         <g clipPath={`url(#r${id})`}>
           <path d={line} fill="none" className="ch-brilho" strokeWidth={7} vectorEffect="non-scaling-stroke" strokeLinejoin="round" clipPath={`url(#a${id})`} />
           <path d={line} fill="none" className="ch-linha" strokeWidth={2} vectorEffect="non-scaling-stroke" strokeLinejoin="round" clipPath={`url(#a${id})`} />

@@ -20,6 +20,7 @@ import { agruparFaturas } from '../lib/faturas';
 import { BalanceChart } from '../ui/Chart';
 import { DiaSheet } from '../sheets/Dia';
 import { DestaqueHoje } from '../ui/Destaque';
+import { naAbertura } from '../lib/abertura';
 import { setValoresOcultos, useValoresOcultos } from '../lib/oculto';
 import { FolgaSheet, QuantoFalta, QuantoFaltaSheet } from '../ui/QuantoFalta';
 import { Button } from '../ui/Controls';
@@ -96,7 +97,7 @@ export function Home() {
 
       {visao === 'mes' ? <ParaOndeFoi /> : (
       <>
-      <m.div className={`hero${marcas ? ' em-modo' : ''}`} initial={{ opacity: 0, y: 12, scale: 0.985 }} animate={{ opacity: 1, y: 0, scale: 1 }} transition={{ type: 'spring', stiffness: 220, damping: 26 }}>
+      <m.div className={`hero${marcas ? ' em-modo' : ''}`} initial={naAbertura() ? false : { opacity: 0, y: 12, scale: 0.985 }} animate={{ opacity: 1, y: 0, scale: 1 }} transition={{ type: 'spring', stiffness: 220, damping: 26 }}>
         {/* v2.50: "Ver no gráfico" é um MODO do gráfico — faixa com o que está sendo mostrado, Detalhes e Sair */}
         <AnimatePresence initial={false}>
           {marcas && (
@@ -180,7 +181,7 @@ export function Home() {
 
       <AnimatePresence presenceAffectsLayout={false} initial={false}>
         {mostra13 && (
-          <m.div className="nudge" initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, height: 0, marginTop: 0 }} transition={{ type: 'spring', stiffness: 300, damping: 30 }}>
+          <m.div className="nudge" initial={naAbertura() ? false : { opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, height: 0, marginTop: 0 }} transition={{ type: 'spring', stiffness: 300, damping: 30 }}>
             <CatTile cat="salario" ico="🎄" />
             <div className="m">
               <div className="t">O 13º está chegando</div>
@@ -226,8 +227,8 @@ export function Home() {
                 <span className={`res ${res < 0 ? 'neg' : 'pos'}`}>{res < 0 ? '▼' : '▲'} {brl(res, true)}</span>
               </div>
               <div className="bar">
-                <m.i initial={{ width: 0 }} animate={{ width: `${(r.ent / tot) * 100}%` }} transition={{ type: 'spring', stiffness: 120, damping: 20, delay: 0.2 }} style={{ background: 'var(--in)' }} />
-                <m.i initial={{ width: 0 }} animate={{ width: `${(r.sai / tot) * 100}%` }} transition={{ type: 'spring', stiffness: 120, damping: 20, delay: 0.3 }} style={{ background: 'var(--bdx-grad)' }} />
+                <m.i initial={naAbertura() ? false : { width: 0 }} animate={{ width: `${(r.ent / tot) * 100}%` }} transition={{ type: 'spring', stiffness: 120, damping: 20, delay: 0.2 }} style={{ background: 'var(--in)' }} />
+                <m.i initial={naAbertura() ? false : { width: 0 }} animate={{ width: `${(r.sai / tot) * 100}%` }} transition={{ type: 'spring', stiffness: 120, damping: 20, delay: 0.3 }} style={{ background: 'var(--bdx-grad)' }} />
               </div>
               <div className="l"><span className="mut">{r.atual ? 'Saldo hoje' : 'Começa com'}</span><span className="num">{brl(r.inicio)}</span></div>
               <div className="l"><span className="mut"><i className="op">＋</i>{r.atual ? 'Ainda entra' : 'Entra'}</span><span className="num pos">{brl(r.ent)}</span></div>

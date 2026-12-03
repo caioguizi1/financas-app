@@ -1,4 +1,5 @@
 import { AnimatePresence, m } from 'motion/react';
+import { naAbertura } from './lib/abertura';
 import { MontadaVisivel } from './ui/Lista';
 import { memo, useEffect, useRef, useState } from 'react';
 import { Home } from './screens/Home';
@@ -26,7 +27,8 @@ const SCREENS: Record<Tab, React.ComponentType> = { home: memo(Home), extrato: m
  * Depois que a tela é vista uma vez, o que entrar novo (ex.: outro mês) volta a animar.
  */
 function Tela({ visivel, children }: { visivel: boolean; children: React.ReactNode }) {
-  const [jaVista, setJaVista] = useState(visivel);
+  // v2.69.3: na abertura do app a tela já nasce pronta (sem cascata) — parecia que as listas estavam carregando
+  const [jaVista, setJaVista] = useState(() => visivel && !naAbertura());
   useEffect(() => { if (visivel) setJaVista(true); }, [visivel]);
   return <MontadaVisivel.Provider value={jaVista}>{children}</MontadaVisivel.Provider>;
 }

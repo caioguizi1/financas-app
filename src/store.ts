@@ -1,3 +1,4 @@
+import { encerrarAbertura } from './lib/abertura';
 import { brl } from './lib/money';
 import { create } from 'zustand';
 import type { Simulacao } from './lib/simulador';
@@ -172,7 +173,7 @@ interface UIStore {
 let seq = 0;
 export const useUI = create<UIStore>((set, get) => ({
   tab: 'home',
-  setTab: (tab) => set({ tab }),
+  setTab: (tab) => { encerrarAbertura(); set({ tab }); },
   sheet: null,
   openSheet: (node) => set({ sheet: { key: ++seq, node }, sujos: new Set(), confirmarSaida: false }),
   closeSheet: () => set({ sheet: null, sujos: new Set(), confirmarSaida: false }),

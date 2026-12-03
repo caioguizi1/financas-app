@@ -1,3 +1,4 @@
+import './lib/abertura'; // v2.69.3: marca a abertura do app o quanto antes
 import { LazyMotion, MotionConfig } from 'motion/react';
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
