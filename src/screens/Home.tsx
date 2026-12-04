@@ -1,6 +1,7 @@
 import { AnimatePresence, m } from 'motion/react';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { dateOf, diaLabel, dm, MESL, parse, saudacao, today } from '../lib/dates';
+import { dateOf, diaLabel, dm, MESL, parse, today } from '../lib/dates';
+import { Saudacao } from '../ui/Saudacao';
 import { fluxoMeses, pendentesHoje, projecao } from '../lib/engine';
 import { brl } from '../lib/money';
 import { openSheet, useData, useUI } from '../store';
@@ -88,7 +89,7 @@ export function Home() {
 
   return (
     <>
-      <div className="top"><div><div className="hello">{saudacao()},</div><h1>{D.perfil.nome || 'você'}</h1></div></div>
+      <Saudacao nome={D.perfil.nome} />
 
       <div className="visoes" role="tablist" aria-label="Visões do Início">
         <button role="tab" aria-selected={visao === 'futuro'} className={visao === 'futuro' ? 'on' : ''} onClick={() => setVisao('futuro')}><Ico n="futuro" size={16} />Visão futura</button>

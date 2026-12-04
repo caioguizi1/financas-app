@@ -85,6 +85,23 @@ h2 { font-size: 19px; font-weight: 650; letter-spacing: -0.02em; margin: 28px 2p
 .sp { flex: 1 }
 .top { display: flex; align-items: center; justify-content: space-between; margin-bottom: 18px }
 .hello { font-size: 15px; color: var(--mut) }
+/* v2.71 · topo do Início: data + "Boa tarde, Caio" numa linha + inicial (→ Ajustes) */
+.ola { display: flex; align-items: center; gap: 14px; margin: 4px 2px 18px }
+.ola-txt { flex: 1; min-width: 0 }
+.ola-data { display: flex; align-items: center; gap: 6px; font-size: 13.5px; font-weight: 550; color: var(--mut); letter-spacing: 0.005em; margin-bottom: 4px }
+.ola-data svg { color: var(--acc-hi); flex: none }
+.ola-data span::first-letter { text-transform: uppercase }
+.ola-h { font-size: 28px; line-height: 1.12; font-weight: 600; letter-spacing: -0.03em; color: var(--mut); white-space: nowrap; overflow: hidden; text-overflow: ellipsis }
+.ola-h b { font-weight: 750; color: var(--text) }
+.ola-av {
+  flex: none; width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center;
+  font-size: 17px; font-weight: 700; color: #fff; letter-spacing: 0;
+  background: linear-gradient(140deg, var(--acc) 0%, #7a1f3d 120%);
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.14) inset, 0 6px 18px -8px rgba(110, 91, 255, 0.7);
+  transition: transform 0.15s;
+}
+.ola-av:active { transform: scale(0.94) }
+[data-theme='light'] .ola-av { box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.35) inset, 0 6px 16px -8px rgba(80, 60, 200, 0.55) }
 .footnote { color: var(--dim); font-size: 12px; text-align: center; margin-top: 18px }
 .hint { font-size: 12.5px; margin-top: 8px }
 .empty { text-align: center; color: var(--mut); padding: 30px 20px; font-size: 14px }
