@@ -106,7 +106,7 @@ function calcularEventos(D: Data, de: ISODate, ate: ISODate): Evento[] {
       } else for (const occ of ocorrencias(r, addDays(de, -62), ate)) pushRec(r, occ);
       // v2.54: reembolso no mês seguinte (entra na conta: Pix do convênio)
       for (const x of reembolsosDoFixo(r, de, ate)) {
-        out.push({ data: x.data, valor: x.valor, desc: `Reembolso · ${r.desc}`, cat: 'reembolso', fixo: true, ref: `${r.id}${SUF_REEMBOLSO}`, cartao: null, sessoes: x.n, reembolso: { rec: r.id, mk: x.mk }, criado: r.criado ?? 0 });
+        out.push({ data: x.data, valor: x.valor, desc: `Reembolso · ${r.desc}`, cat: 'reembolso', fixo: true, ref: `${r.id}${SUF_REEMBOLSO}`, cartao: null, sessoes: x.n, reembolso: { rec: r.id, mk: x.mk }, criado: r.reembolso?.caiu?.[x.mk]?.em ?? r.criado ?? 0 });
       }
       continue;
     }

@@ -40,7 +40,9 @@ export interface Recorrente {
    * O app conta com ele só nesse dia (o último provável, o lado seguro). `datas`: quando caiu antes (ou a nova
    * previsão, se atrasou), por mês das sessões.
    */
-  reembolso?: { pct: number; dia: number; datas?: Record<MonthKey, ISODate> };
+  reembolso?: { pct: number; dia: number; datas?: Record<MonthKey, ISODate>; caiu?: Record<MonthKey, { em: number; antes?: ISODate }> };
+  // v2.72 · `caiu[mês das sessões]`: marcado "já caiu" no app (em = quando; antes = a data que estava em `datas`,
+  // pra desfazer). Faz o reembolso valer no dia marcado e somar no saldo mesmo que o saldo seja do mesmo dia.
   /** v2.54 · Períodos sem ocorrência (ex.: férias). Datas inclusivas. */
   pausas?: { de: ISODate; ate: ISODate }[];
   /** Quando foi criado (ms). No dia em que o saldo foi informado, a ocorrência de um fixo criado DEPOIS

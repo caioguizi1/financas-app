@@ -20,7 +20,9 @@ test.describe('Listas nunca ficam invisíveis', () => {
     const checar = async (como: string) => { await page.waitForTimeout(1500); expect(await invisiveis(page), `itens invisíveis · ${como}`).toEqual([]); };
     await aba(page, 'Fixos'); await checar('1ª vez em Fixos');
     await page.locator('main.on .item', { hasText: 'Salário' }).first().tap();
+    await page.waitForTimeout(400); // a janela termina de subir (um toque no meio da subida pode virar arrasto)
     await page.locator('.sheet').getByRole('button', { name: 'Cancelar' }).tap();
+    await expect(page.locator('.sheet')).toHaveCount(0);
     await checar('depois de abrir e fechar um fixo');
     await aba(page, 'Início'); await aba(page, 'Fixos'); await checar('voltando do Início');
     // muda os dados com Fixos escondida (novo lançamento no Início) e volta

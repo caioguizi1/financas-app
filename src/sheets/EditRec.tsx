@@ -14,6 +14,7 @@ import { SheetHeader, useRascunho } from '../ui/Sheet';
 import { Button, Chip, DayGrid, Segmented } from '../ui/Controls';
 import { DIAS_SEMANA, DIAS_SEMANA_CURTO, MES_CURTO, freqDe, quando, type Freq } from '../lib/recorrencia';
 import { Pausas, PagaEReembolso, ProximosMeses } from './FixoSessoes';
+import { ReembolsoAgora } from './ReembolsoAgora';
 import { Aviso } from '../ui/Aviso';
 import { AmountDisplay, Keypad, TecladoRecolhivel, useTeclado } from '../ui/Money';
 import { CatGlyph } from '../ui/CatIco';
@@ -89,7 +90,12 @@ export function EditRec({ rec, tipo = 'saida' }: { rec?: Draft; tipo?: Tipo }) {
     // v2.54: "pago junto" e reembolso só valem pra semanal de saída (e "junto" só fora do cartão)
     const sessao = freq === 'semanal' && r.tipo === 'saida';
     const { semana, mes, freq: _f, agrupar, reembolso, ...base } = r;
-    Object.assign(base, sessao ? { ...(agrupar && !r.cartaoId ? { agrupar } : {}), ...(reembolso ? { reembolso } : {}) } : {});
+    // v2.72: datas/"já caiu" podem ter mudado com a janela aberta (botão "Já caiu") — vale o que está salvo agora
+    const salvo = r.id ? getData().recorrentes.find((x) => x.id === r.id)?.reembolso : undefined;
+    const reemb = reembolso && salvo ? { ...reembolso, datas: salvo.datas, caiu: salvo.caiu } : reembolso;
+    if (reemb && !reemb.datas) delete reemb.datas;
+    if (reemb && !reemb.caiu) delete reemb.caiu;
+    Object.assign(base, sessao ? { ...(agrupar && !r.cartaoId ? { agrupar } : {}), ...(reemb ? { reembolso: reemb } : {}) } : {});
     if (!r.pausas?.length) delete (base as Partial<Recorrente>).pausas;
     const final: Recorrente = { ...base, ...(freq !== 'mensal' ? { freq } : {}), ...(freq === 'semanal' ? { semana } : {}), ...(freq === 'anual' ? { mes } : {}), cat, ico: ico !== catE(cat) ? ico : undefined, dia: freq === 'semanal' ? r.dia ?? 1 : r.dia!, id: r.id ?? uid(), inicio: r.inicio ?? monthKey(today()), desc: r.desc.trim() || catN(cat), ...(novo ? { criado: Date.now() } : {}) };
     return final;
@@ -135,6 +141,7 @@ export function EditRec({ rec, tipo = 'saida' }: { rec?: Draft; tipo?: Tipo }) {
           </div>
         </div>
       )}
+      {!novo && !ehAgendada && rec?.id && <ReembolsoAgora rec={rec as Recorrente} />}
       <SmartDesc value={r.desc} onChange={(desc) => set({ desc })} ico={ico} cat={cat} placeholder={r.tipo === 'saida' ? 'Nome (ex: Internet, Ração, Academia)' : 'Nome (ex: Salário, Freela)'} />
       <SmartHint sug={sug} aplicada={usaSug} atual={cat} onUsar={() => { setManual(true); set({ cat: sug!.cat, ico: sug!.ico }); }} />
       <AmountDisplay value={r.valor} onClick={tec.abrir} ativo={tec.aberto} />

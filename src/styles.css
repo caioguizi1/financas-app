@@ -374,6 +374,11 @@ button.item:active { background: var(--card2) }
 .agend-s { color: var(--mut); font-size: 13.5px; margin-top: 3px; line-height: 1.4 }
 .agend-b { margin-top: 10px }
 .agend-b .btn { font-size: 14px; padding: 11px 8px; white-space: nowrap }
+/* v2.72 · reembolso "já caiu" no fixo */
+.reemb-ag .btn-row { grid-template-columns: 1fr; display: grid }
+.reemb-ag.ok { background: color-mix(in srgb, var(--in) 10%, var(--card2)); border-color: color-mix(in srgb, var(--in) 32%, transparent) }
+.reemb-ag.ok .agend-t { display: flex; align-items: center; gap: 6px }
+.reemb-ag.ok .agend-t svg { color: var(--in); flex: none }
 .extra-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px }
 .extra-card { display: flex; flex-direction: column; align-items: flex-start; gap: 10px; padding: 16px; border-radius: 18px; background: var(--card2); border: 1px solid var(--line); font-weight: 600; font-size: 15px; text-align: left }
 .ex-ico { font-size: 26px; line-height: 1 }
