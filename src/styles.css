@@ -91,11 +91,11 @@ h2 { font-size: 19px; font-weight: 650; letter-spacing: -0.02em; margin: 28px 2p
 .ola-data { display: flex; align-items: center; gap: 6px; font-size: 13.5px; font-weight: 550; color: var(--mut); letter-spacing: 0.005em; margin-bottom: 4px }
 .ola-data svg { color: var(--acc-hi); flex: none }
 .ola-data span::first-letter { text-transform: uppercase }
-.ola-h { font-size: 28px; line-height: 1.12; font-weight: 600; letter-spacing: -0.03em; color: var(--mut); white-space: nowrap; overflow: hidden; text-overflow: ellipsis }
-.ola-h b { font-weight: 750; color: var(--text) }
+.ola-h { font-size: 22px; line-height: 1.15; font-weight: 500; letter-spacing: -0.02em; /* v2.71.1: mais discreto (era 28) */ color: var(--mut); white-space: nowrap; overflow: hidden; text-overflow: ellipsis }
+.ola-h b { font-weight: 700; color: var(--text) }
 .ola-av {
-  flex: none; width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center;
-  font-size: 17px; font-weight: 700; color: #fff; letter-spacing: 0;
+  flex: none; width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center;
+  font-size: 16px; font-weight: 700; color: #fff; letter-spacing: 0;
   background: linear-gradient(140deg, var(--acc) 0%, #7a1f3d 120%);
   box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.14) inset, 0 6px 18px -8px rgba(110, 91, 255, 0.7);
   transition: transform 0.15s;

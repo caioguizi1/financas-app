@@ -28,6 +28,7 @@ test.describe('Mudança agendada de um fixo', () => {
     await evidencia(page, info, 'mudança agendada no fixo');
     // edita a mudança: Roxo → Laranja, sem "vale a partir de" (só mexe nela)
     await ag.getByRole('button', { name: 'Editar mudança' }).click();
+    await expect(sheet).toHaveCount(1); // no Safari a janela do fixo ainda está saindo por um instante
     await expect(sheet.locator('.sh-title, .sheet-title, h2, h3').first()).toContainText('Mudança de dez/26');
     await sheet.locator('.chip', { hasText: 'Cartão Laranja' }).click();
     await expect(sheet.locator('.lab', { hasText: 'Vale a partir de' })).toHaveCount(0);
@@ -35,6 +36,7 @@ test.describe('Mudança agendada de um fixo', () => {
     await sheet.locator('.sl-foot button', { hasText: 'Salvar' }).click();
     await page.waitForTimeout(600);
     expect((await versoes()).map((v) => [v.inicio, v.fim ?? null, v.cartaoId ?? null])).toEqual([['2026-01', '2026-11', null], ['2026-12', null, 'laranja']]);
+    await expect(sheet).toHaveCount(1);
     // v2.70: a mudança foi aberta de dentro do fixo → salvar volta pro fixo, já com a mudança nova
     await expect(sheet.locator('.agend')).toContainText('Cartão Laranja');
     await sheet.locator('.sheet-head .sh-btn').first().click(); await page.waitForTimeout(500);
