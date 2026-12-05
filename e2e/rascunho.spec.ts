@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { realista } from './dados';
-import { aba, abrir, contrasteBaixo, evidencia, problemasNaTela } from './util';
+import { aba, abrir, abrirTeclado, contrasteBaixo, evidencia, problemasNaTela } from './util';
 
 /**
  * v2.44 — O valor digitado não pode sumir.
@@ -42,7 +42,7 @@ test.describe('O que você digita não some', () => {
     await aba(page, 'Fixos');
     await page.getByRole('button', { name: '＋ Gasto fixo' }).tap();
     await page.locator('.sheet .smart-desc input').fill('Assinatura anual');
-    await page.locator('.sheet .amount.tap').tap();
+    await abrirTeclado(page, 'tap'); // sob carga o 1º toque às vezes cai durante a subida da janela
     for (const k of '19990') await page.locator(`.sheet .key[aria-label="${k}"]`).tap();
     await page.locator('.sheet .tec-ok').tap();
     for (const [rot, dy] of [['Todo ano', 8], ['Toda semana', 12], ['Todo mês', 16], ['Todo ano', 20]] as const) {
@@ -62,7 +62,7 @@ test.describe('O que você digita não some', () => {
   test('com coisa digitada, fechar por gesto, fundo ou Cancelar pergunta antes @safari', async ({ page }, info) => {
     await abrir(page, realista());
     await page.locator('.fab').tap();
-    await page.locator('.sheet .amount.tap').tap();
+    await abrirTeclado(page, 'tap'); // sob carga o 1º toque às vezes cai durante a subida da janela
     for (const k of '4590') await page.locator(`.sheet .key[aria-label="${k}"]`).tap();
     await page.locator('.sheet .tec-ok').tap();
     // arrasto de verdade
@@ -114,7 +114,7 @@ test.describe('O que você digita não some', () => {
     await page.locator('.fab').tap();
     await page.locator('.sheet .seg button', { hasText: 'Entrada' }).tap();
     await page.locator('.sheet .smart-desc input').fill('Bônus anual');
-    await page.locator('.sheet .amount.tap').tap();
+    await abrirTeclado(page, 'tap'); // sob carga o 1º toque às vezes cai durante a subida da janela
     for (const k of '300000') await page.locator(`.sheet .key[aria-label="${k}"]`).tap();
     await page.locator('.sheet .tec-ok').tap();
     await page.locator('.sheet .chip', { hasText: '13º, PLR, férias' }).tap();
