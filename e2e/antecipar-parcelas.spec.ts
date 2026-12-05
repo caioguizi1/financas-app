@@ -19,7 +19,9 @@ const abrirCompra = async (page: import('@playwright/test').Page) => {
   if (!(await page.locator('.sheet .sheet-head h3', { hasText: 'Carteira' }).count())) {
     await page.locator('.wmini-b', { hasText: 'Cartão Laranja' }).click(); await page.waitForTimeout(600);
   }
+  // v2.72.1: a lista mostra as parcelas da fatura escolhida — se a da atual saiu (antecipada), a 11ª está na fechada
   const w = page.locator('.sheet .wparc', { hasText: 'Loja Fictícia' });
+  if (!(await w.count())) { await page.locator('.sheet .fat-meses button').first().click(); await page.waitForTimeout(400); }
   await w.scrollIntoViewIfNeeded(); await w.click(); await page.waitForTimeout(500);
   return page.locator('.sheet .ep');
 };

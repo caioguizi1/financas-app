@@ -25,6 +25,8 @@ import { Ico } from '../ui/Ico';
 import { Aviso } from '../ui/Aviso';
 import { CatGlyph } from '../ui/CatIco';
 import { nomeEv, nomeExib } from '../ui/nome';
+import { parcLonga } from '../lib/parcelaTexto';
+import { ParcelasSheet } from './Parcelas';
 
 const fmt = (iso: string) => `${dm(iso)}/${iso.slice(2, 4)}`;
 
@@ -176,7 +178,13 @@ function Detalhes({ c }: { c: Cartao }) {
     const manual = -itens.filter((e) => e.cat === 'fatura' && !e.estimativa).reduce((a, e) => a + e.valor, 0);
     const total = -itens.reduce((a, e) => a + e.valor, 0);
     const venc = selAnt ? selAnt.vencimento : sel ? sel.venc ?? sel.data : v.aberta.vencimento;
-    return { compras, cats: [...cats.entries()].sort((a, b) => b[1] - a[1]), totCat, estimado, manual, total, venc, dicas: dicasDaFatura(D, c, venc, itens) };
+    // v2.72.1: as parcelas DESTA fatura (qual parcela cai aqui) — antes a lista era de todas as em aberto, e ficava
+    // logo abaixo da fatura escolhida: na de julho aparecia "0 de 3 pagas" de uma compra que termina em fevereiro
+    const parcelas = compras
+      .filter((e) => e.parcela && e.parcela.n > 1)
+      .map((e) => ({ e, lanc: D.lancamentos.find((l) => l.id === e.ref), aberta: v.parcelas.find((p) => p.lanc.id === e.ref) }))
+      .sort((a, b) => (a.e.parcela!.n - a.e.parcela!.i) - (b.e.parcela!.n - b.e.parcela!.i) || a.e.valor - b.e.valor);
+    return { compras, parcelas, cats: [...cats.entries()].sort((a, b) => b[1] - a[1]), totCat, estimado, manual, total, venc, dicas: dicasDaFatura(D, c, venc, itens) };
   }, [sel, selAnt, v, D, c]);
   const importadas = doCartao(D, c.id);
 
@@ -311,17 +319,26 @@ function Detalhes({ c }: { c: Cartao }) {
         </>
       )}
 
-      {v.parcelas.length > 0 && (
+      {(foco.parcelas.length > 0 || v.parcelas.length > 0) && (
         <>
-          <div className="lab">Parcelas em aberto</div>
-          <div className="list">
-            {v.parcelas.map((p) => (
-              <div key={p.lanc.id} className="wparc" role="button" tabIndex={0} aria-label={`Abrir ${p.lanc.desc ? nomeExib(p.lanc.desc) : catN(p.lanc.cat)}`} onClick={() => openSheet(<QuickAdd lanc={p.lanc} />)}>
-                <div className="m"><div className="t">{p.lanc.desc ? nomeExib(p.lanc.desc) : catN(p.lanc.cat)}</div><div className="s">{p.pagas} de {p.total} pagas · até {fmt(p.ultima)}</div></div>
-                <div className="r"><b className="num">{brl(p.valorParcela)}</b><span className="dim small">faltam {brl(p.restante)}</span></div>
-              </div>
-            ))}
-          </div>
+          <div className="lab">{selAnt || sel ? `Parcelas na fatura de ${mesCurto(monthKey(foco.venc))}` : 'Parcelas nesta fatura'}</div>
+          {foco.parcelas.length === 0 ? (
+            <div className="dim small" style={{ padding: '2px 0 6px' }}>Nenhuma parcela cai nesta fatura.</div>
+          ) : (
+            <div className="list">
+              {foco.parcelas.map(({ e, lanc, aberta: pa }) => {
+                const { i, n } = e.parcela!;
+                const nome = lanc?.desc ? nomeExib(lanc.desc) : nomeEv(e);
+                return (
+                  <div key={`${e.ref}-${i}`} className="wparc" role="button" tabIndex={0} aria-label={`Abrir ${nome}`} onClick={() => lanc && openSheet(<QuickAdd lanc={lanc} />)}>
+                    <div className="m"><div className="t">{nome}</div><div className="s">{i === n ? `${parcLonga(i, n)} · a última` : `${parcLonga(i, n)} · última em ${pa ? mesCurto(monthKey(pa.ultima)) : `+${n - i} ${n - i === 1 ? 'mês' : 'meses'}`}`}</div></div>
+                    <div className="r"><b className="num">{brl(-e.valor)}</b>{i < n && <span className="dim small">mais {n - i} depois</span>}</div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+          {v.parcelas.length > 0 && <button className="inline-link parc-todas" onClick={() => openSheet(<ParcelasSheet />)}>Ver todas em aberto neste cartão ({v.parcelas.length}) ›</button>}
         </>
       )}
 
