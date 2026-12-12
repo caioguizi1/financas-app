@@ -3,7 +3,7 @@ import { useMemo, useState } from 'react';
 import { CAT_IN, CAT_OUT, catE, catN } from '../lib/categories';
 import { dm, mesCurto, today } from '../lib/dates';
 import { faixaParc, parcCurta, parcLonga } from '../lib/parcelaTexto';
-import { analisar, aplicarFimParcelas, comDatasDoPDF, conferirParcelas, juntasDeCompraExistente, proximasFaltando, seusSemPar, valorNaFatura, type EscolhaParcela, encaixar, lerArquivo, marcarAdiados, paraLancamentos, preparar, type Item, type MetaFatura, type TipoImport } from '../lib/importar';
+import { acertarSeus, analisar, aplicarFimParcelas, comDatasDoPDF, conferirParcelas, juntasDeCompraExistente, proximasFaltando, seusSemPar, valorNaFatura, type EscolhaParcela, encaixar, lerArquivo, marcarAdiados, paraLancamentos, preparar, type Item, type MetaFatura, type TipoImport } from '../lib/importar';
 import { cicloDoVenc } from '../lib/engine';
 import type { Cartao, Data } from '../lib/types';
 import { registrar } from '../lib/importacoes';
@@ -50,7 +50,8 @@ export function ImportarSheet({ cartaoId }: { cartaoId?: string }) {
   const [virarFixo, setVirarFixo] = useState<Set<string>>(() => new Set());
   // v2.73 · conferência com o que você lançou: "é a mesma" usa o valor/data do banco; sem par → manter ou apagar
   const [usarBanco, setUsarBanco] = useState(true);
-  const [apagarSemPar, setApagarSemPar] = useState<Set<string>>(() => new Set());
+  // v2.73.1: o seu sem par vai pra próxima fatura (esta já fechou) — ou sai, se for repetido
+  const [semParEsc, setSemParEsc] = useState<Record<string, 'proxima' | 'apagar'>>({});
   const cartao = tipo === 'fatura' ? D.cartoes.find((c) => c.id === cid) : undefined;
 
   const escolher = () => {
@@ -149,18 +150,17 @@ export function ImportarSheet({ cartaoId }: { cartaoId?: string }) {
       ...plano.escolhasJuntas];
     const before = getData();
     const novos = plano.novos;
-    // v2.73: "é a mesma" (provável) → o seu lançamento fica com o valor e a data do banco; sem par marcados → saem
-    const ajustes = new Map(usarBanco ? itens.filter((i) => i.motivo === 'provavel' && !i.incluir && i.jaLancado).map((i) => [i.jaLancado!, i]) : []);
-    const ajustados = before.lancamentos.filter((l) => ajustes.has(l.id));
-    const apagados = semPar.filter((l) => apagarSemPar.has(l.id));
+    // v2.73.1: os seus que casaram ficam nesta fatura (e, se pedido, com o valor/data do banco); sem par → próxima ou saem
+    const escSemPar = Object.fromEntries(semPar.map((l) => [l.id, semParEsc[l.id] ?? 'proxima'])) as Record<string, 'proxima' | 'apagar'>;
+    const acerto = (lancs: Data['lancamentos']) => (tipo === 'fatura' && cartaoFinal && meta.vencimento ? acertarSeus(lancs, itens, cartaoFinal, meta.vencimento, usarBanco, escSemPar) : { lancamentos: lancs, antes: [], apagados: [] });
+    const previa = acerto(before.lancamentos);
+    const ajustados = previa.antes, apagados = previa.apagados;
     mutate((d) => {
       let mem = d.aprendido ?? {};
       for (const l of novos) if (l.desc) mem = aprender(mem, l.desc, l.tipo, l.cat, l.ico);
       const nd: Data = {
         ...d,
-        lancamentos: aplicarFimParcelas(marcarAdiados(plano.lancamentos, itens, meta.vencimento), escolhasFinais, meta.vencimento ?? today())
-          .filter((l) => !apagarSemPar.has(l.id))
-          .map((l) => { const i = ajustes.get(l.id); return i ? { ...l, valor: Math.abs(i.valor), data: i.data } : l; }),
+        lancamentos: acerto(aplicarFimParcelas(marcarAdiados(plano.lancamentos, itens, meta.vencimento), escolhasFinais, meta.vencimento ?? today())).lancamentos,
         aprendido: mem,
         cartoes: cartaoFinal ? d.cartoes.map((c) => {
           if (c.id !== cartaoFinal.id) return c;
@@ -333,6 +333,7 @@ export function ImportarSheet({ cartaoId }: { cartaoId?: string }) {
                   return (
                     <div key={i.id} className="rep-row">
                       <div className="rep-row-t"><span>{nomeExib(i.desc)} <span className="dim">· {dm(i.data)}</span></span><b className="num">{brl(-i.valor)}</b></div>
+                      {i.adiado && <div className="rep-pul">Compra pulada (Pula Compra): voltou nesta fatura com o valor corrigido. “É a mesma” traz a sua pra esta fatura, com o valor do banco.</div>}
                       {x && <div className="rep-voce">Você lançou: <b>{nomeExib(x.desc) || catN(x.cat)}</b> · {dm(x.data)} · <b className="num">{brl(x.tipo === 'saida' ? -x.valor : x.valor)}</b>{i.parecido && (i.parecido.dv > 1 || i.parecido.dd > 0) ? <span className="dim"> ({[i.parecido.dv > 1 ? `${brl(i.parecido.dv)} de diferença` : '', i.parecido.dd > 0 ? `${i.parecido.dd} ${i.parecido.dd === 1 ? 'dia' : 'dias'}` : ''].filter(Boolean).join(' · ')})</span> : null}</div>}
                       <div className="rep-chips">
                         <button className={`chip ${!i.incluir ? 'on' : ''}`} aria-pressed={!i.incluir} onClick={() => marcarMesma(i.id, true)}>É a mesma</button>
@@ -346,14 +347,14 @@ export function ImportarSheet({ cartaoId }: { cartaoId?: string }) {
             )}
             {semPar.length > 0 && (
               <>
-                <div className="rep-warn rep-sem"><span className="cp-i warn">!</span>{semPar.length} {semPar.length === 1 ? 'lançamento seu desta fatura não está no arquivo' : 'lançamentos seus desta fatura não estão no arquivo'}</div>
-                <div className="dim hint">Se a compra veio no arquivo com outro valor ou nome, apague a sua pra não ficar repetida. Se ainda não passou no cartão, mantenha.</div>
+                <div className="rep-warn rep-sem"><span className="cp-i warn">!</span>{semPar.length} {semPar.length === 1 ? 'lançamento seu não veio nesta fatura' : 'lançamentos seus não vieram nesta fatura'}</div>
+                <div className="dim hint">Esta fatura já fechou: o que não veio nela passa pra próxima (ex.: a loja cobra quando envia). Se a compra veio no arquivo com outro valor ou nome, apague a sua pra não ficar repetida.</div>
                 {semPar.map((x) => (
                   <div key={x.id} className="rep-row">
                     <div className="rep-row-t"><span>{nomeExib(x.desc) || catN(x.cat)} <span className="dim">· {dm(x.data)}</span></span><b className="num">{brl(x.tipo === 'saida' ? -x.valor : x.valor)}</b></div>
                     <div className="rep-chips">
-                      <button className={`chip ${!apagarSemPar.has(x.id) ? 'on' : ''}`} aria-pressed={!apagarSemPar.has(x.id)} onClick={() => setApagarSemPar((s) => { const n = new Set(s); n.delete(x.id); return n; })}>Manter</button>
-                      <button className={`chip ${apagarSemPar.has(x.id) ? 'on' : ''}`} aria-pressed={apagarSemPar.has(x.id)} onClick={() => setApagarSemPar((s) => new Set(s).add(x.id))}>Apagar (é repetida)</button>
+                      <button className={`chip ${semParEsc[x.id] !== 'apagar' ? 'on' : ''}`} aria-pressed={semParEsc[x.id] !== 'apagar'} onClick={() => setSemParEsc((s) => ({ ...s, [x.id]: 'proxima' }))}>Vai pra próxima fatura</button>
+                      <button className={`chip ${semParEsc[x.id] === 'apagar' ? 'on' : ''}`} aria-pressed={semParEsc[x.id] === 'apagar'} onClick={() => setSemParEsc((s) => ({ ...s, [x.id]: 'apagar' }))}>Apagar (é repetida)</button>
                     </div>
                   </div>
                 ))}

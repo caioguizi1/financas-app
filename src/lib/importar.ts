@@ -334,7 +334,10 @@ export function parearRepetidos(D: Data, linhas: Linha[], tipo: TipoImport, cart
       const dd = Math.abs(parse(x.data).getTime() - parse(l.data).getTime()) / 86400000;
       const exato = (dv <= (x.parcelas ?? 1) || x.valor === v0) && dd <= 3;
       const nome = nomesParecidos(x.desc, l.desc);
-      const provavel = !parc && ((dv <= Math.max(100, Math.round(v0 * 0.05)) && dd <= 5) || (dv <= 1 && dd <= 7) || (nome && dv <= Math.max(200, Math.round(v0 * 0.1)) && dd <= 7));
+      // v2.73.1: compra pulada (FIN, Pula Compra) volta numa fatura seguinte com o valor corrigido (juros/tarifa) e,
+      // às vezes, outra data — mesmo nome, até 15% a mais (ou 2% a menos) e até 45 dias
+      const pulada = !!l.adiado && nome && v0 >= v * 0.98 && v0 <= v * 1.15 + 100 && dd <= 45;
+      const provavel = !parc && (pulada || (dv <= Math.max(100, Math.round(v0 * 0.05)) && dd <= 5) || (dv <= 1 && dd <= 7) || (nome && dv <= Math.max(200, Math.round(v0 * 0.1)) && dd <= 7));
       if (!exato && !provavel) continue;
       const nota = (exato ? 0 : 1) + dv / Math.max(v0, 1) + dd * 0.05 + (nome ? 0 : 0.2) + (x.importado ? 0.3 : 0);
       pares.push({ k, x, certeza: exato ? 'exato' : 'provavel', dv, dd: Math.round(dd), nota });
@@ -423,6 +426,33 @@ export function seusSemPar(D: Data, itens: Item[], cartao: Cartao, venc: ISODate
   if (!meus.length) return [];
   const nesta = new Set(eventosEntre({ ...D, recorrentes: [], lancamentos: meus }, addDays(venc, -70), addDays(venc, 40)).filter((e) => e.venc === venc).map((e) => e.ref));
   return meus.filter((x) => nesta.has(x.id)).sort((a, b) => a.data.localeCompare(b.data));
+}
+
+/**
+ * v2.73.1 · Ao confirmar a importação: os seus lançamentos que casaram com uma linha passam a ficar NESTA fatura (o
+ * banco diz que é aqui — ex.: a compra pulada que você tinha lançado em outubro, ou a do dia do fechamento) e, se
+ * pedido, com o valor e a data do banco. Os seus sem par vão pra próxima fatura (esta já fechou) ou saem.
+ * Devolve os lançamentos atualizados e as cópias de antes (pra desfazer).
+ */
+export function acertarSeus(lancamentos: Lancamento[], itens: Item[], cartao: Cartao, venc: ISODate, usarBanco: boolean, semPar: Record<string, 'proxima' | 'apagar'>): { lancamentos: Lancamento[]; antes: Lancamento[]; apagados: Lancamento[] } {
+  const ciclo = cicloDoVenc(cartao, venc);
+  const proxima = outroCiclo(cartao, ciclo, 1);
+  const casou = new Map<string, Item>();
+  for (const i of itens) if (i.jaLancado && (i.motivo === 'duplicado' || (i.motivo === 'provavel' && !i.incluir))) casou.set(i.jaLancado, i);
+  const antes: Lancamento[] = [], apagados: Lancamento[] = [];
+  const out: Lancamento[] = [];
+  for (const l of lancamentos) {
+    if (semPar[l.id] === 'apagar') { apagados.push(l); continue; }
+    const i = casou.get(l.id);
+    let n = l;
+    if (i && l.cartaoId === cartao.id && !(l.parcelas && l.parcelas > 1)) {
+      n = { ...l, fatura: ciclo, ...(i.motivo === 'provavel' && usarBanco ? { valor: Math.abs(i.valor), data: i.data } : {}), ...(i.adiado ? { adiado: true, adiadoEm: venc } : {}) };
+    } else if (semPar[l.id] === 'proxima') n = { ...l, fatura: proxima };
+    const mudou = n.fatura !== l.fatura || n.valor !== l.valor || n.data !== l.data || n.adiado !== l.adiado;
+    if (mudou) antes.push(l);
+    out.push(mudou ? n : l);
+  }
+  return { lancamentos: out, antes, apagados };
 }
 
 /**

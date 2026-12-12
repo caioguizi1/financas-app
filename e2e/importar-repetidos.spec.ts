@@ -32,18 +32,19 @@ test('conferência com o que você lançou: iguais, parecidas e sem par', { tag:
   const uber = box.locator('.rep-row', { hasText: 'UBER' });
   await expect(uber.locator('.rep-voce')).toHaveText('Você lançou: Uber · 04/12 · −R$ 23,90 (R$ 0,20 de diferença · 1 dia)');
   await expect(uber.getByRole('button', { name: 'É a mesma' })).toHaveAttribute('aria-pressed', 'true'); // padrão: não duplica
-  await expect(box).toContainText('2 lançamentos seus desta fatura não estão no arquivo');
+  await expect(box).toContainText('2 lançamentos seus não vieram nesta fatura');
+  await expect(box.locator('.rep-row', { hasText: 'Farmácia' }).getByRole('button', { name: 'Vai pra próxima fatura' })).toHaveAttribute('aria-pressed', 'true'); // esta já fechou
   await box.locator('.rep-row', { hasText: 'Mercado' }).getByRole('button', { name: 'Apagar (é repetida)' }).click();
   await evidencia(page, info, 'conferência com o que você lançou');
   await expect(sheet.locator('.sl-foot button')).toHaveText('Importar 1 lançamento'); // só o mercado do banco
 
   await sheet.locator('.sl-foot button', { hasText: /Importar/ }).click(); await page.waitForTimeout(800);
   const ls = (await dados(page)).lancamentos;
-  expect(ls.map((l) => [l.desc, l.valor, l.data]).sort()).toEqual([
-    ['Café', 1250, '2026-12-03'],
-    ['Farmácia', 3000, '2026-12-07'], // mantida
-    ['MERCADO FICTICIO', 18990, '2026-12-01'], // a do banco; a sua (R$ 150) foi apagada
-    ['Uber', 2410, '2026-12-05'], // a sua, com o valor e a data do banco
+  expect(ls.map((l) => [l.desc, l.valor, l.data, l.fatura]).sort()).toEqual([
+    ['Café', 1250, '2026-12-03', '2026-12-15'], // a sua, presa a esta fatura (o banco diz que é aqui)
+    ['Farmácia', 3000, '2026-12-07', '2027-01-15'], // não veio nesta (já fechada): vai pra próxima
+    ['MERCADO FICTICIO', 18990, '2026-12-01', '2026-12-15'], // a do banco; a sua (R$ 150) foi apagada
+    ['Uber', 2410, '2026-12-05', '2026-12-15'], // a sua, com o valor e a data do banco
   ]);
   expect(erros).toEqual([]);
 });

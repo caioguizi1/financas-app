@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { parearRepetidos, preparar, seusSemPar } from './importar';
+import { acertarSeus, parearRepetidos, preparar, seusSemPar } from './importar';
+import { eventosEntre } from './engine';
 import { remover, registrar } from './importacoes';
 import type { Data, Lancamento } from './types';
 
@@ -58,5 +59,32 @@ describe('conferência com o que você lançou', () => {
     const reg = registrar(depois, { tipo: 'fatura', cartaoId: 'pp', venc: VENC, total: 0, ids: [], ajustados: [a], removidos: [c] });
     const volta = remover(reg, reg.importacoes![0].id);
     expect(volta.lancamentos.map((l) => [l.id, l.valor, l.data])).toEqual([['a', 2390, '2026-12-04'], ['c', 15000, '2026-12-01']]);
+  });
+
+  it('compra pulada (FIN): volta com o valor corrigido e outra data — casa com a sua e vem pra esta fatura', () => {
+    // a sua: 09/10, R$ 62,59 (caía em nov); o banco: "FIN" em 15/10, R$ 66,42 na fatura de dez
+    const base = D([meu('v', 'Viela Pinheiros Restaurante', 6259, '2026-10-09')]);
+    const its = preparar(base, [{ data: '2026-10-15', desc: 'VIELA PINHEIROS RESTAU', valor: 6642, adiado: true }], 'fatura', pp, VENC);
+    expect([its[0].motivo, its[0].jaLancado, its[0].incluir]).toEqual(['provavel', 'v', false]);
+    const r = acertarSeus(base.lancamentos, its, pp, VENC, true, {});
+    expect(r.lancamentos[0]).toMatchObject({ valor: 6642, data: '2026-10-15', fatura: '2026-12-15', adiado: true, adiadoEm: VENC });
+    expect(r.antes.map((l) => l.valor)).toEqual([6259]);
+    // e conta UMA vez, na fatura de dez
+    const evs = eventosEntre({ ...base, lancamentos: r.lancamentos }, '2026-10-01', '2027-01-31').filter((e) => e.ref === 'v');
+    expect(evs.map((e) => [e.venc, -e.valor])).toEqual([['2026-12-15', 6642]]);
+  });
+
+  it('pulada não casa com outra coisa: nome diferente ou valor bem maior', () => {
+    const base = D([meu('a', 'Outro Lugar', 6259, '2026-10-09'), meu('b', 'Viela Pinheiros', 3000, '2026-10-09')]);
+    const its = preparar(base, [{ data: '2026-10-15', desc: 'VIELA PINHEIROS RESTAU', valor: 6642, adiado: true }], 'fatura', pp, VENC);
+    expect(its[0].motivo).toBeUndefined();
+  });
+
+  it('o seu sem par vai pra próxima fatura (esta já fechou) ou sai', () => {
+    const base = D([meu('g', 'Garrafa Café', 4990, '2026-12-04'), meu('x', 'Repetida', 1000, '2026-12-02')]);
+    const r = acertarSeus(base.lancamentos, [], pp, VENC, true, { g: 'proxima', x: 'apagar' });
+    expect(r.lancamentos.map((l) => [l.id, l.fatura])).toEqual([['g', '2027-01-15']]);
+    expect(r.apagados.map((l) => l.id)).toEqual(['x']);
+    expect(eventosEntre({ ...base, lancamentos: r.lancamentos }, '2026-12-01', '2027-01-31').map((e) => e.venc)).toEqual(['2027-01-15']);
   });
 });

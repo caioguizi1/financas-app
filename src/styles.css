@@ -1296,6 +1296,7 @@ html { touch-action: manipulation }
 .rep-chips { margin-top: 8px; display: flex; flex-wrap: wrap; gap: 6px }
 .rep-chips .chip { padding: 8px 12px; font-size: 13.5px; background: var(--card2); border: 1px solid var(--line) }
 .rep-chips .chip.on { background: color-mix(in srgb, var(--acc) 22%, transparent); border-color: var(--acc-hi); color: var(--text) }
+.rep-pul { font-size: 13px; color: var(--acc-hi); margin-top: 3px; line-height: 1.35 }
 .rep-voce { font-size: 13.5px; color: var(--mut); margin-top: 3px; line-height: 1.35 } /* v2.73 · conferência com o que você lançou */
 .rep-voce b { color: var(--text); font-weight: 600 }
 .rep-ck { margin-top: 10px; font-size: 13.5px }
