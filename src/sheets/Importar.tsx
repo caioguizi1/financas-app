@@ -196,7 +196,16 @@ export function ImportarSheet({ cartaoId }: { cartaoId?: string }) {
     const nFim = escolhasFinais.filter((e) => e.escolha !== 'depois').length + faltandoProx.filter((i) => i.incluir && escolhaProx(i) !== 'depois').length;
     const nDup = escolhasFinais.filter((e) => e.escolha === 'duplicada').length;
     const fimTxt = (nFim - nDup ? ` · ${nFim - nDup} ${nFim - nDup === 1 ? 'parcelado encerrado' : 'parcelados encerrados'}` : '') + (nDup ? ` · ${nDup} ${nDup === 1 ? 'compra repetida apagada' : 'compras repetidas apagadas'}` : '');
-    toast(!novos.length && !recuperaveis && temConferencia ? `Conferência salva${fimTxt}` : novos.length || nFim ? `${novos.length} lançamentos importados${adiadas}${fixosTxt}${fimTxt}` : `${recuperaveis} ${recuperaveis === 1 ? 'compra marcada' : 'compras marcadas'} como pulada${recuperaveis === 1 ? '' : 's'}`, () => restore(before));
+    // v2.73.2: o que a conferência com os seus lançamentos fez (atualizou / mandou pra próxima / apagou)
+    const nAtual = !usarBanco ? 0 : previa.antes.filter((l) => itens.some((i) => i.jaLancado === l.id && i.motivo === 'provavel' && !i.incluir)).length;
+    const nProx = semPar.filter((l) => escSemPar[l.id] === 'proxima').length;
+    const seusTxt = (nAtual ? ` · ${nAtual} ${nAtual === 1 ? 'sua atualizada' : 'suas atualizadas'} com o valor do banco` : '') + (nProx ? ` · ${nProx} pra próxima fatura` : '') + (apagados.length ? ` · ${apagados.length} ${apagados.length === 1 ? 'repetida apagada' : 'repetidas apagadas'}` : '');
+    const nNovos = `${novos.length} ${novos.length === 1 ? 'lançamento importado' : 'lançamentos importados'}`;
+    const msg = !novos.length && !recuperaveis && temConferencia ? `Conferência salva${fimTxt}${seusTxt}`
+      : novos.length || nFim ? `${nNovos}${adiadas}${fixosTxt}${fimTxt}${seusTxt}`
+      : recuperaveis ? `${recuperaveis} ${recuperaveis === 1 ? 'compra marcada' : 'compras marcadas'} como pulada${recuperaveis === 1 ? '' : 's'}${seusTxt}`
+        : `Conferência salva${fimTxt}${seusTxt}`;
+    toast(msg, () => restore(before));
   };
 
   const alternar = (id: string) => setItens((xs) => xs!.map((i) => (i.id === id ? { ...i, incluir: !i.incluir } : i)));

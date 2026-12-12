@@ -73,7 +73,17 @@ export async function fecharSheet(page: Page) {
 }
 
 /** Texto “quebrado” na tela, vazamento horizontal e texto cortado sem reticências. */
-export const problemasNaTela = (page: Page) => page.evaluate(() => {
+export const problemasNaTela = (page: Page) => page.evaluate(async () => {
+  // v2.73.2: espera a janela/tela parar de se mexer (subindo, crescendo) — no meio da animação, um pedaço encosta no outro
+  await new Promise<void>((ok) => {
+    let ultimo = '', iguais = 0, n = 0;
+    const passo = () => {
+      const r = [...document.querySelectorAll('.sheet, main.on')].map((e) => { const b = e.getBoundingClientRect(); return `${Math.round(b.top)}|${Math.round(b.height)}`; }).join(',');
+      iguais = r === ultimo ? iguais + 1 : 0; ultimo = r;
+      if (iguais >= 3 || ++n > 90) ok(); else requestAnimationFrame(passo);
+    };
+    requestAnimationFrame(passo);
+  });
   const out: string[] = [];
   const W = innerWidth;
   const txt = document.body.innerText;
@@ -92,6 +102,48 @@ export const problemasNaTela = (page: Page) => page.evaluate(() => {
     }
     if (!el.children.length && el.textContent?.trim() && el.scrollWidth > el.clientWidth + 1 && cs.overflow !== 'visible' && cs.textOverflow !== 'ellipsis')
       out.push(`texto cortado: "${el.textContent.trim().slice(0, 40)}"`);
+  }
+  // v2.73.2 · texto por cima de texto: dois irmãos (fluxo normal, sem animação rodando) cujas LINHAS DE TEXTO se cruzam
+  // — pegou o aviso "45 lançamentos importados · 2 compras…" correndo por baixo do "Desfazer". Compara as caixas do
+  // texto em si (não as dos elementos: margem negativa encostando caixa vazia não é problema).
+  // só o pedaço VISÍVEL de cada linha: corta pelo que os ancestores escondem (overflow — ex.: o "…" do título)
+  const linhas = (el: HTMLElement) => {
+    const rs: { left: number; right: number; top: number; bottom: number }[] = [];
+    const w = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+    for (let n = w.nextNode(); n; n = w.nextNode()) {
+      if (!n.textContent?.trim()) continue;
+      // conteúdo de <details> fechado, invisível ou transparente não conta (ainda tem caixa, mas ninguém vê)
+      const pe = n.parentElement;
+      if (!pe || !pe.checkVisibility({ visibilityProperty: true, opacityProperty: true, contentVisibilityAuto: true }) || (pe.closest('details:not([open])') && !pe.closest('summary'))) continue;
+      let cx = { left: -1e9, right: 1e9, top: -1e9, bottom: 1e9 };
+      for (let a = n.parentElement; a && a !== document.body; a = a.parentElement) {
+        if (getComputedStyle(a).overflowX === 'visible' && getComputedStyle(a).overflowY === 'visible') continue;
+        const b = a.getBoundingClientRect();
+        cx = { left: Math.max(cx.left, b.left), right: Math.min(cx.right, b.right), top: Math.max(cx.top, b.top), bottom: Math.min(cx.bottom, b.bottom) };
+      }
+      const rg = document.createRange(); rg.selectNodeContents(n);
+      for (const r of rg.getClientRects()) {
+        const v = { left: Math.max(r.left, cx.left), right: Math.min(r.right, cx.right), top: Math.max(r.top, cx.top), bottom: Math.min(r.bottom, cx.bottom) };
+        if (v.right - v.left > 1 && v.bottom - v.top > 1) rs.push(v);
+      }
+    }
+    return rs;
+  };
+  const anima = (el: Element) => el.getAnimations({ subtree: true }).some((a) => a.playState === 'running');
+  for (const pai of document.querySelectorAll<HTMLElement>('body *')) {
+    const filhos = [...pai.children].filter((c): c is HTMLElement => {
+      if (!(c instanceof HTMLElement) || !c.innerText?.trim()) return false;
+      const cs = getComputedStyle(c);
+      if (cs.position === 'absolute' || cs.position === 'fixed' || cs.position === 'sticky' || cs.display === 'none' || cs.visibility === 'hidden' || +cs.opacity < 0.99) return false;
+      if (/auto|scroll/.test(cs.overflowY)) return false; // área que rola por baixo do rodapé fixo da janela: é de propósito
+      const r = c.getBoundingClientRect(); return r.width > 2 && r.height > 2;
+    });
+    if (filhos.length < 2 || filhos.length > 30 || anima(pai)) continue;
+    const ls = filhos.map(linhas);
+    for (let a = 0; a < filhos.length; a++) for (let b = a + 1; b < filhos.length; b++) {
+      const cruza = ls[a].some((r1) => ls[b].some((r2) => Math.min(r1.right, r2.right) - Math.max(r1.left, r2.left) > 2 && Math.min(r1.bottom, r2.bottom) - Math.max(r1.top, r2.top) > 2));
+      if (cruza) out.push(`texto sobreposto: "${filhos[a].innerText.trim().slice(0, 25)}" × "${filhos[b].innerText.trim().slice(0, 25)}" (em .${String(pai.className).split(" ").slice(0, 2).join(".")})`);
+    }
   }
   // botão principal (roxo): texto branco em qualquer tema (no claro herdava a cor escura do tema — v2.40)
   for (const b of document.querySelectorAll<HTMLElement>('[data-primary]')) {
