@@ -351,7 +351,7 @@ button.item:active { background: var(--card2) }
 }
 
 /* ===== renda, extras, vigência ===== */
-.vrows { display: grid; gap: 6px }
+.vrows { display: grid; gap: 8px } /* v2.73.2: 6px dava 5,9 com emoji e a varredura acusava caixas coladas */
 .vrow { position: relative; display: flex; align-items: center; gap: 10px; padding: 12px 14px; border-radius: 16px; background: var(--card2); border: 1px solid var(--line); cursor: pointer }
 .vrow.ro { cursor: default; background: transparent; border-style: dashed }
 .vrow-pill { position: absolute; inset: -1px; border-radius: 16px; border: 1.5px solid var(--acc); background: rgba(110, 91, 255, 0.12); pointer-events: none }
