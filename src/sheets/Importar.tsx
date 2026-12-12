@@ -3,7 +3,7 @@ import { useMemo, useState } from 'react';
 import { CAT_IN, CAT_OUT, catE, catN } from '../lib/categories';
 import { dm, mesCurto, today } from '../lib/dates';
 import { faixaParc, parcCurta, parcLonga } from '../lib/parcelaTexto';
-import { analisar, aplicarFimParcelas, comDatasDoPDF, conferirParcelas, proximasFaltando, type EscolhaParcela, encaixar, lerArquivo, marcarAdiados, paraLancamentos, preparar, type Item, type MetaFatura, type TipoImport } from '../lib/importar';
+import { analisar, aplicarFimParcelas, comDatasDoPDF, conferirParcelas, juntasDeCompraExistente, proximasFaltando, valorNaFatura, type EscolhaParcela, encaixar, lerArquivo, marcarAdiados, paraLancamentos, preparar, type Item, type MetaFatura, type TipoImport } from '../lib/importar';
 import { cicloDoVenc } from '../lib/engine';
 import type { Cartao, Data } from '../lib/types';
 import { registrar } from '../lib/importacoes';
@@ -107,11 +107,13 @@ export function ImportarSheet({ cartaoId }: { cartaoId?: string }) {
   // como a importação se encaixa no que já existe (valores informados à mão nas faturas seguintes)
   const plano = useMemo(() => {
     if (!itens) return null;
-    const novos = paraLancamentos(itens, tipo, cartaoFinal, meta.vencimento, new Map(faltandoProx.filter((i) => i.incluir).map((i) => [i.id, escolhaProx(i)])));
     const D0 = getData();
-    if (tipo !== 'fatura' || !cartaoFinal || !meta.vencimento) return { novos, lancamentos: [...D0.lancamentos, ...novos], reajustes: [] };
+    // v2.72.2: parcelas cobradas juntas de uma compra que já estava no app → cobrança nesta fatura (+ para, se veio a última)
+    const juntas = tipo === 'fatura' && cartaoFinal && meta.vencimento ? juntasDeCompraExistente(D0, itens, cartaoFinal, meta.vencimento) : { escolhas: [], cobrancas: [] };
+    const novos = [...paraLancamentos(itens, tipo, cartaoFinal, meta.vencimento, new Map(faltandoProx.filter((i) => i.incluir).map((i) => [i.id, escolhaProx(i)]))), ...juntas.cobrancas];
+    if (tipo !== 'fatura' || !cartaoFinal || !meta.vencimento) return { novos, escolhasJuntas: juntas.escolhas, lancamentos: [...D0.lancamentos, ...novos], reajustes: [] };
     const base = { ...D0, cartoes: D0.cartoes.map((c) => (c.id === cartaoFinal.id ? cartaoFinal : c)) };
-    return { novos, ...encaixar(base, novos, cartaoFinal, meta.vencimento) };
+    return { novos, escolhasJuntas: juntas.escolhas, ...encaixar(base, novos, cartaoFinal, meta.vencimento) };
   }, [itens, tipo, cartaoFinal, meta.vencimento, faltandoProx, escolhas]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // prováveis mensalidades: o que, somado ao que já está no app, aparece 1×/mês com valor e dia estáveis em 2 meses seguidos
@@ -134,7 +136,8 @@ export function ImportarSheet({ cartaoId }: { cartaoId?: string }) {
     if (!plano) return;
     const escolhasFinais = [...(confParc?.naoVieram ?? []).map((p) => ({ id: p.lanc.id, i: p.i, escolha: escolhaDe(p) ?? 'depois' as EscolhaParcela })),
       // já no app e o banco não lista a próxima: para nesta parcela (i+1 em diante saem)
-      ...faltandoProx.filter((i) => !i.incluir && i.jaLancado).map((i) => ({ id: i.jaLancado!, i: i.parcela!.i + 1, escolha: escolhaProx(i) }))];
+      ...faltandoProx.filter((i) => !i.incluir && i.jaLancado).map((i) => ({ id: i.jaLancado!, i: i.parcela!.i + 1, escolha: escolhaProx(i) })),
+      ...plano.escolhasJuntas];
     const before = getData();
     const novos = plano.novos;
     mutate((d) => {
@@ -258,8 +261,17 @@ export function ImportarSheet({ cartaoId }: { cartaoId?: string }) {
         )}
         {a && (
           <div className="imp-an">
-            <div className="imp-tot"><span className="mut">{tipo === 'fatura' ? 'Compras na fatura' : 'Total de saídas'}</span><b className="num">{brl(a.total)}</b></div>
-            {a.creditos > 0 && <div className="imp-split"><span>Estornos/créditos <b className="num pos">−{brl(a.creditos)}</b></span></div>}
+            {/* v2.72.2: em destaque, o total da fatura como o banco mostra (compras − estornos/créditos); antes era só
+                as compras, e com estornos parecia que o app somava errado (4.329 × 4.120 no PDF) */}
+            {tipo === 'fatura' && a.creditos > 0 ? (
+              <>
+                <div className="imp-tot"><span className="mut">Total da fatura</span><b className="num">{brl(a.total - a.creditos)}</b></div>
+                {meta.totalFatura != null && <div className={`imp-banco ${Math.abs(a.total - a.creditos - meta.totalFatura) <= 100 ? 'ok' : ''}`}>{Math.abs(a.total - a.creditos - meta.totalFatura) <= 100 ? '✓ Igual ao total do PDF' : `No PDF: ${brl(meta.totalFatura)} (inclui saldo da fatura anterior)`}</div>}
+                <div className="imp-split"><span>Compras <b className="num">{brl(a.total)}</b></span><span>Estornos/créditos <b className="num pos">−{brl(a.creditos)}</b></span></div>
+              </>
+            ) : (
+              <div className="imp-tot"><span className="mut">{tipo === 'fatura' ? 'Compras na fatura' : 'Total de saídas'}</span><b className="num">{brl(a.total)}</b></div>
+            )}
             <div className="imp-split"><span>À vista <b className="num">{brl(a.avista)}</b></span><span>Parcelas <b className="num">{brl(a.total - a.avista)}</b></span></div>
             <div className="lab">Onde foi o dinheiro</div>
             {a.porCategoria.slice(0, 5).map((c) => (
@@ -360,8 +372,9 @@ export function ImportarSheet({ cartaoId }: { cartaoId?: string }) {
               <button className="imp-chk" onClick={() => alternar(i.id)} aria-label={i.incluir ? 'Não importar' : 'Importar'}>{i.incluir ? '✓' : ''}</button>
               <CatTile cat={i.cat} ico={i.ico} onClick={() => setCatAberta(catAberta === i.id ? null : i.id)} />
               <div className="m">
-                <div className="t">{nomeExib(i.desc)}{i.parcela && <span className="tag">{parcCurta(i.parcela.i, i.parcela.n)}</span>}</div>{nomeExib(i.desc) !== i.desc && <div className="raw">{i.desc}</div>}
+                <div className="t">{nomeExib(i.desc)}{i.parcela && <span className="tag">{i.juntas ? `${i.parcela.i}ª a ${i.juntas.ate}ª de ${i.parcela.n}` : parcCurta(i.parcela.i, i.parcela.n)}</span>}</div>{nomeExib(i.desc) !== i.desc && <div className="raw">{i.desc}</div>}
                 <div className="s">{fmt(i.data)} · {catN(i.cat)}{i.motivo ? ` · ${MOTIVO[i.motivo]}` : ''}{i.adiado && <span className="tag tag-l" title="Compra pulada (Pula Compra): paga nesta fatura">PULADA</span>}</div>
+                {i.juntas && <div className="s">Parcelas cobradas juntas nesta fatura{i.juntas.ate >= i.parcela!.n ? ' — nada fica pras próximas' : ''}</div>}
                 {i.incluir && i.valor > 0 && mensais.has(normalizar(i.desc)) && (() => {
                   const k = normalizar(i.desc), on = virarFixo.has(k), p = mensais.get(k)!;
                   return (
@@ -379,7 +392,7 @@ export function ImportarSheet({ cartaoId }: { cartaoId?: string }) {
                   )}
                 </AnimatePresence>
               </div>
-              <div className={`v num ${i.valor < 0 ? 'pos' : ''}`}>{brl(-i.valor)}</div>
+              <div className={`v num ${i.valor < 0 ? 'pos' : ''}`}>{brl(-valorNaFatura(i))}</div>
             </div>
           ))}
         </div>

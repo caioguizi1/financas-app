@@ -19,6 +19,12 @@ export interface Linha {
   data: ISODate; desc: string; valor: number; parcela?: { i: number; n: number };
   /** PicPay marca com "FIN" a compra pulada (Pula Compra): paga depois, às vezes parcelada no app. */
   adiado?: boolean;
+  /**
+   * v2.72.2 · Outras parcelas da MESMA compra cobradas juntas nesta fatura (ex.: 1/3, 2/3 e 3/3 no mesmo dia —
+   * compra cancelada/antecipada). A linha fica com a parcela "natural" (a menor); `ate` é a maior que veio e
+   * `valor` a soma das outras. Antes a 3/3 era descartada como se fosse da lista "próximas faturas".
+   */
+  juntas?: { ate: number; valor: number };
 }
 
 // ---------------- leitura de valores e datas ----------------
@@ -230,6 +236,34 @@ export function lerProximasPDF(texto: string, ref: ISODate): Linha[] {
  * A mesma compra aparecendo como 1/2 e 2/2 no mesmo arquivo: a de número maior é da lista
  * "próximas faturas" (às vezes em outra coluna/página). Fica a menor.
  */
+/** Soma das compras (positivas, sem o pagamento da fatura anterior) — o "Total geral dos lançamentos" do banco. */
+const somaCompras = (ls: Linha[]) => ls.filter((l) => l.valor > 0 && !PAGAMENTO.test(normalizar(l.desc))).reduce((a, l) => a + l.valor, 0);
+
+/**
+ * v2.72.2 · A mesma compra com várias parcelas (i diferentes, mesma data, nome e nº de parcelas) na fatura: foram
+ * cobradas juntas. Viram uma linha só, com a parcela menor e `juntas` (a maior que veio + a soma das outras).
+ */
+export function juntarParcelas(linhas: Linha[]): Linha[] {
+  const chave = (l: Linha) => `${l.data}|${normalizar(l.desc)}|${l.parcela!.n}`;
+  const grupos = new Map<string, Linha[]>();
+  for (const l of linhas) if (l.parcela && l.valor > 0) grupos.set(chave(l), [...(grupos.get(chave(l)) ?? []), l]);
+  const fora = new Set<Linha>();
+  const nova = new Map<Linha, Linha>();
+  for (const g of grupos.values()) {
+    const is = new Set(g.map((l) => l.parcela!.i));
+    if (g.length < 2 || is.size !== g.length) continue; // parcelas repetidas (mesmo i) são compras diferentes
+    const [base, ...resto] = [...g].sort((a, b) => a.parcela!.i - b.parcela!.i);
+    resto.forEach((l) => fora.add(l));
+    nova.set(base, { ...base, juntas: { ate: resto[resto.length - 1].parcela!.i, valor: resto.reduce((a, l) => a + l.valor, 0) } });
+  }
+  return linhas.filter((l) => !fora.has(l)).map((l) => nova.get(l) ?? l);
+}
+
+/** Parcela mais adiantada desta compra que veio nesta fatura (com as cobradas juntas). */
+export const ultimaQueVeio = (i: Linha) => i.juntas?.ate ?? i.parcela?.i ?? 0;
+/** Valor desta linha na fatura, com as parcelas cobradas juntas. */
+export const valorNaFatura = (i: Linha) => i.valor + (i.juntas?.valor ?? 0);
+
 export function semParcelaFutura(linhas: Linha[]): Linha[] {
   const chave = (l: Linha) => `${l.data}|${normalizar(l.desc)}|${l.parcela!.n}|${Math.abs(l.valor)}`;
   const menor = new Map<string, number>();
@@ -248,7 +282,16 @@ export function lerArquivo(nome: string, texto: string, hoje: ISODate): { linhas
   const ref = meta.fechamento ?? meta.vencimento ?? hoje;
   const linhas = lerTextoPDF(texto, ref, !!meta.vencimento);
   const proximas = meta.vencimento ? lerProximasPDF(texto, ref) : [];
-  return { linhas: semParcelaFutura(linhas), meta: proximas.length ? { ...meta, proximas } : meta };
+  // v2.72.2: "1/3 e 2/3 da mesma compra" pode ser a lista de próximas faturas (descarta a maior) OU parcelas cobradas
+  // juntas (ficam todas). O total do banco decide: ficam todas só se ASSIM a soma bate com ele (até R$ 1) e sem elas
+  // não bate; em qualquer outro caso (ou sem total no PDF), o jeito de antes.
+  const sem = semParcelaFutura(linhas);
+  const t = meta.totalCompras;
+  const bate = (ls: Linha[]) => t != null && Math.abs(somaCompras(ls) - t) <= 100;
+  const escolhidas = sem.length < linhas.length && bate(linhas) && !bate(sem) ? linhas : sem;
+  // juntar só com a soma confirmada pelo banco: sem isso, "1/3 e 2/3" pode ser uma linha das próximas faturas que
+  // escapou (outra coluna) — e aí juntar inventaria uma cobrança
+  return { linhas: bate(escolhidas) ? juntarParcelas(escolhidas) : escolhidas, meta: proximas.length ? { ...meta, proximas } : meta };
 }
 
 // ---------------- revisão ----------------
@@ -321,10 +364,10 @@ export function preparar(D: Data, linhas: Linha[], tipo: TipoImport, cartao?: Ca
  */
 export function paraLancamentos(itens: Item[], tipo: TipoImport, cartao?: Cartao, venc?: ISODate, fim?: Map<string, EscolhaParcela>): Lancamento[] {
   const agora = Date.now();
-  return itens.filter((i) => i.incluir).map((i) => {
+  return itens.filter((i) => i.incluir).flatMap((i): Lancamento[] => {
     const saida = i.valor > 0;
     const base: Lancamento = { id: uid(), tipo: saida ? 'saida' : 'entrada', valor: Math.abs(i.valor), cat: i.cat, ico: i.ico !== catE(i.cat) ? i.ico : undefined, desc: i.desc, data: i.data, importado: true, ...(i.adiado ? { adiado: true, ...(venc ? { adiadoEm: venc } : {}) } : {}), criado: agora };
-    if (tipo !== 'fatura' || !cartao) return { ...base, meio: 'pix' };
+    if (tipo !== 'fatura' || !cartao) return [{ ...base, meio: 'pix' }];
     base.cartaoId = cartao.id; base.meio = 'credito';
     if (i.parcela) {
       base.parcelas = i.parcela.n;
@@ -340,8 +383,41 @@ export function paraLancamentos(itens: Item[], tipo: TipoImport, cartao?: Cartao
       const d = parse(i.data);
       base.data = dateOf(d.getFullYear(), d.getMonth() - (i.parcela.i - 1), d.getDate());
     }
-    return base;
+    // v2.72.2 · parcelas cobradas juntas: a natural fica na compra; as outras viram a cobrança da antecipação nesta
+    // fatura (como o "Antecipei/quitei" do app). Vieram todas até a última → nada mais pra frente.
+    if (i.parcela && i.juntas && venc) {
+      if (i.juntas.ate >= i.parcela.n) base.fimParcelas = { ate: i.parcela.i, motivo: 'antecipada', venc, pago: i.juntas.valor };
+      else base.fatura = outroCiclo(cartao, cicloDoVenc(cartao, venc), -(i.juntas.ate - 1)); // as que faltam seguem dali
+      return [base, cobrancaJuntas(base, i.juntas.valor, cartao, venc, agora)];
+    }
+    return [base];
   });
+}
+
+/** A cobrança das parcelas que vieram juntas (lançamento ligado à compra, como na antecipação feita no app). */
+function cobrancaJuntas(l: Pick<Lancamento, 'id' | 'cat' | 'ico' | 'desc' | 'data'>, valor: number, cartao: Cartao, venc: ISODate, agora: number): Lancamento {
+  return {
+    id: uid(), tipo: 'saida', valor, cat: l.cat, ...(l.ico ? { ico: l.ico } : {}), desc: `Antecipação · ${l.desc || 'parcelas'}`, data: l.data,
+    cartaoId: cartao.id, meio: 'credito', fatura: cicloDoVenc(cartao, venc), antecipacaoDe: l.id, importado: true, criado: agora,
+  };
+}
+
+/**
+ * v2.72.2 · Parcelas cobradas juntas de uma compra que JÁ estava no app (a linha casou com ela): a cobrança das outras
+ * entra nesta fatura e, se veio até a última, as próximas param (antecipada).
+ */
+export function juntasDeCompraExistente(D: Data, itens: Item[], cartao: Cartao, venc: ISODate): { escolhas: { id: string; i: number; escolha: EscolhaParcela }[]; cobrancas: Lancamento[] } {
+  const escolhas: { id: string; i: number; escolha: EscolhaParcela }[] = [];
+  const cobrancas: Lancamento[] = [];
+  const agora = Date.now();
+  for (const it of itens) {
+    if (!it.juntas || !it.parcela || !it.jaLancado || it.motivo !== 'parcela') continue;
+    const l = D.lancamentos.find((x) => x.id === it.jaLancado);
+    if (!l || D.lancamentos.some((x) => x.antecipacaoDe === l.id)) continue;
+    cobrancas.push(cobrancaJuntas(l, it.juntas.valor, cartao, venc, agora));
+    if (it.juntas.ate >= it.parcela.n) escolhas.push({ id: l.id, i: it.parcela.i + 1, escolha: 'antecipada' });
+  }
+  return { escolhas, cobrancas };
 }
 
 /**
@@ -421,12 +497,12 @@ export interface Analise {
 
 export function analisar(itens: Item[], ref: ISODate, cartao?: Cartao, meta: MetaFatura = {}): Analise {
   const ok = itens.filter((i) => i.motivo !== 'pagamento' && i.valor > 0);
-  const total = ok.reduce((a, i) => a + i.valor, 0);
+  const total = ok.reduce((a, i) => a + valorNaFatura(i), 0);
   const cats = new Map<string, number>();
-  ok.forEach((i) => cats.set(i.cat, (cats.get(i.cat) ?? 0) + i.valor));
+  ok.forEach((i) => cats.set(i.cat, (cats.get(i.cat) ?? 0) + valorNaFatura(i)));
   const porCategoria = [...cats.entries()].map(([cat, valor]) => ({ cat, valor, pct: total ? valor / total : 0 })).sort((a, b) => b.valor - a.valor);
-  const parcelados = ok.filter((i) => i.parcela && i.parcela.i < i.parcela.n).map((i) => {
-    const faltam = i.parcela!.n - i.parcela!.i;
+  const parcelados = ok.filter((i) => i.parcela && ultimaQueVeio(i) < i.parcela.n).map((i) => {
+    const faltam = i.parcela!.n - ultimaQueVeio(i);
     const d = parse(meta.vencimento ?? i.data);
     const ultimaCompra = dateOf(d.getFullYear(), d.getMonth() + faltam, d.getDate());
     return { item: i, faltam, valorMes: i.valor, ultima: meta.vencimento || !cartao ? ultimaCompra : pagamentoCartao(cartao, ultimaCompra) };
@@ -443,7 +519,7 @@ export function analisar(itens: Item[], ref: ISODate, cartao?: Cartao, meta: Met
   const restante = parcelados.reduce((a, p) => a + p.faltam * p.valorMes, 0);
   const avistaTipico = ok.filter((i) => !i.parcela && i.motivo !== 'fixo').reduce((a, i) => a + i.valor, 0);
   return {
-    total, porCategoria, maiores: [...ok].sort((a, b) => b.valor - a.valor).slice(0, 5), parcelados, proximosMeses, assinaturas, avista, creditos, restante,
+    total, porCategoria, maiores: [...ok].sort((a, b) => valorNaFatura(b) - valorNaFatura(a)).slice(0, 5), parcelados, proximosMeses, assinaturas, avista, creditos, restante,
     avistaTipico, tipicoSugerido: Math.round(avistaTipico / 1000) * 1000,
     conferencia: meta.totalCompras != null ? { banco: meta.totalCompras, lido: total } : undefined,
     confProxima: meta.proximaFatura != null ? { banco: meta.proximaFatura, calc: proximosMeses[0]?.valor ?? 0 } : undefined,
@@ -530,8 +606,8 @@ export function aplicarFimParcelas(lancamentos: Lancamento[], escolhas: { id: st
  */
 export function proximasFaltando(itens: Item[], proximas?: Linha[]): Item[] {
   if (!proximas?.length) return [];
-  return itens.filter((i) => i.valor > 0 && i.parcela && i.parcela.i < i.parcela.n && (i.incluir || i.motivo === 'parcela' || i.motivo === 'duplicado')
-    && !proximas.some((f) => f.parcela!.n === i.parcela!.n && f.parcela!.i === i.parcela!.i + 1
+  return itens.filter((i) => i.valor > 0 && i.parcela && ultimaQueVeio(i) < i.parcela.n && (i.incluir || i.motivo === 'parcela' || i.motivo === 'duplicado')
+    && !proximas.some((f) => f.parcela!.n === i.parcela!.n && f.parcela!.i === ultimaQueVeio(i) + 1
       && Math.abs(Math.abs(f.valor) - i.valor) <= Math.max(2 * i.parcela!.n, Math.round(i.valor * 0.01))
       && (f.data === i.data || normalizar(f.desc) === normalizar(i.desc))));
 }

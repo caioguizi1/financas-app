@@ -520,6 +520,8 @@ html { touch-action: manipulation }
 .imp-an { background: var(--card2); border: 1px solid var(--line); border-radius: 18px; padding: 14px }
 .imp-tot { display: flex; justify-content: space-between; align-items: baseline }
 .imp-tot b { font-size: 24px; font-weight: 700 }
+.imp-banco { font-size: 12.5px; color: var(--mut); text-align: right; margin-top: 2px }
+.imp-banco.ok { color: var(--in) }
 .imp-split { display: flex; gap: 14px; font-size: 13px; color: var(--mut); margin-top: 4px }
 .imp-split b { color: var(--text) }
 .imp-cat { display: grid; grid-template-columns: 9.5em 1fr auto; gap: 8px; align-items: center; font-size: 13.5px; padding: 3px 0 }

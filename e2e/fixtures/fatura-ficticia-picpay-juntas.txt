@@ -1,0 +1,15 @@
+PicPay Mastercard BLACK
+Vencimento: 15/12/2026 | Fechamento: 09/12/2026
+Total da fatura R$ 156,00
+Despesas do mês 259,27
+15/11 PAGAMENTO DE FATURA -4.000,00
+20/11 PADARIA FICTICIA 10,00
+25/11 LOJA ANTIGA PARC02/04 50,00
+04/12 LOJA DECOR PARC01/03 34,43
+04/12 LOJA DECOR PARC03/03 34,42
+04/12 LOJA DECOR PARC02/03 34,42
+05/12 LOJA DECOR -103,27
+06/12 MERCADO FICTICIO 96,00
+Total geral dos lançamentos 259,27
+Total parcelado - próximas faturas*
+Total próximas faturas R$ 100,00
