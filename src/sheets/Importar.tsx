@@ -3,7 +3,7 @@ import { useMemo, useState } from 'react';
 import { CAT_IN, CAT_OUT, catE, catN } from '../lib/categories';
 import { dm, mesCurto, today } from '../lib/dates';
 import { faixaParc, parcCurta, parcLonga } from '../lib/parcelaTexto';
-import { analisar, aplicarFimParcelas, comDatasDoPDF, conferirParcelas, juntasDeCompraExistente, proximasFaltando, valorNaFatura, type EscolhaParcela, encaixar, lerArquivo, marcarAdiados, paraLancamentos, preparar, type Item, type MetaFatura, type TipoImport } from '../lib/importar';
+import { analisar, aplicarFimParcelas, comDatasDoPDF, conferirParcelas, juntasDeCompraExistente, proximasFaltando, seusSemPar, valorNaFatura, type EscolhaParcela, encaixar, lerArquivo, marcarAdiados, paraLancamentos, preparar, type Item, type MetaFatura, type TipoImport } from '../lib/importar';
 import { cicloDoVenc } from '../lib/engine';
 import type { Cartao, Data } from '../lib/types';
 import { registrar } from '../lib/importacoes';
@@ -22,7 +22,7 @@ import { CatGlyph, CatTile } from '../ui/CatIco';
 import { nomeExib } from '../ui/nome';
 import { ICalendar } from '../ui/Icons';
 
-const MOTIVO: Record<string, string> = { duplicado: 'já lançado', parcela: 'parcela de compra já importada', fixo: 'já é fixo', pagamento: 'pagamento da fatura', entrada: 'estorno/crédito' };
+const MOTIVO: Record<string, string> = { duplicado: 'já lançado', provavel: 'parece já lançado — confira acima', parcela: 'parcela de compra já importada', fixo: 'já é fixo', pagamento: 'pagamento da fatura', entrada: 'estorno/crédito' };
 const fmt = (iso: string) => `${dm(iso)}/${iso.slice(2, 4)}`;
 
 /** Importar fatura do cartão ou extrato (opcional). */
@@ -48,6 +48,9 @@ export function ImportarSheet({ cartaoId }: { cartaoId?: string }) {
   const [catAberta, setCatAberta] = useState<string | null>(null);
   /** itens que você marcou "Todo mês? Virar fixo" (pela chave do nome) */
   const [virarFixo, setVirarFixo] = useState<Set<string>>(() => new Set());
+  // v2.73 · conferência com o que você lançou: "é a mesma" usa o valor/data do banco; sem par → manter ou apagar
+  const [usarBanco, setUsarBanco] = useState(true);
+  const [apagarSemPar, setApagarSemPar] = useState<Set<string>>(() => new Set());
   const cartao = tipo === 'fatura' ? D.cartoes.find((c) => c.id === cid) : undefined;
 
   const escolher = () => {
@@ -104,6 +107,12 @@ export function ImportarSheet({ cartaoId }: { cartaoId?: string }) {
     ? (({ datas: _d, ...c }) => ({ ...c, fechamento: diaFecha ?? cartao.fechamento, vencimento: diaVence ?? cartao.vencimento }))(cartao)
     : comDatas;
 
+  // v2.73 · conferência com o que você lançou à mão
+  const lancDe = (id?: string) => (id ? D.lancamentos.find((l) => l.id === id) : undefined);
+  const iguais = (itens ?? []).filter((i) => i.motivo === 'duplicado' && !lancDe(i.jaLancado)?.importado).length;
+  const provaveis = (itens ?? []).filter((i) => i.motivo === 'provavel');
+  const semPar = useMemo(() => (tipo === 'fatura' && cartaoFinal && meta.vencimento && itens ? seusSemPar(D, itens, cartaoFinal, meta.vencimento) : []), [tipo, cartaoFinal, meta.vencimento, itens, D]);
+
   // como a importação se encaixa no que já existe (valores informados à mão nas faturas seguintes)
   const plano = useMemo(() => {
     if (!itens) return null;
@@ -140,12 +149,18 @@ export function ImportarSheet({ cartaoId }: { cartaoId?: string }) {
       ...plano.escolhasJuntas];
     const before = getData();
     const novos = plano.novos;
+    // v2.73: "é a mesma" (provável) → o seu lançamento fica com o valor e a data do banco; sem par marcados → saem
+    const ajustes = new Map(usarBanco ? itens.filter((i) => i.motivo === 'provavel' && !i.incluir && i.jaLancado).map((i) => [i.jaLancado!, i]) : []);
+    const ajustados = before.lancamentos.filter((l) => ajustes.has(l.id));
+    const apagados = semPar.filter((l) => apagarSemPar.has(l.id));
     mutate((d) => {
       let mem = d.aprendido ?? {};
       for (const l of novos) if (l.desc) mem = aprender(mem, l.desc, l.tipo, l.cat, l.ico);
       const nd: Data = {
         ...d,
-        lancamentos: aplicarFimParcelas(marcarAdiados(plano.lancamentos, itens, meta.vencimento), escolhasFinais, meta.vencimento ?? today()),
+        lancamentos: aplicarFimParcelas(marcarAdiados(plano.lancamentos, itens, meta.vencimento), escolhasFinais, meta.vencimento ?? today())
+          .filter((l) => !apagarSemPar.has(l.id))
+          .map((l) => { const i = ajustes.get(l.id); return i ? { ...l, valor: Math.abs(i.valor), data: i.data } : l; }),
         aprendido: mem,
         cartoes: cartaoFinal ? d.cartoes.map((c) => {
           if (c.id !== cartaoFinal.id) return c;
@@ -158,14 +173,15 @@ export function ImportarSheet({ cartaoId }: { cartaoId?: string }) {
         const l = novos.filter((x) => x.tipo === 'saida' && normalizar(x.desc) === k).sort((a, b) => (a.data < b.data ? 1 : -1))[0];
         if (l && mensais.has(k)) nd.recorrentes = [...nd.recorrentes, fixoDoLancamento(l, today(), uid())];
       }
-      if (!novos.length && !confParc?.vieram.length && !confParc?.naoVieram.length) return nd; // só recuperou a marca de adiadas: não é uma importação nova
+      if (!novos.length && !confParc?.vieram.length && !confParc?.naoVieram.length && !ajustados.length && !apagados.length) return nd; // só recuperou a marca de adiadas: não é uma importação nova
       // histórico: qual fatura foi enviada pra qual cartão, e se bateu com o banco
       const conf = a?.conferencia;
       return registrar(nd, {
         tipo, cartaoId: cartaoFinal?.id, venc: meta.vencimento, fechamento: meta.fechamento, arquivo: nomeArquivo,
         total: a?.total ?? 0, totalBanco: conf?.banco, conferida: conf ? Math.abs(conf.lido - conf.banco) <= 100 : undefined,
         ids: novos.map((l) => l.id),
-        ...(escolhasFinais.some((e) => e.escolha === 'duplicada') ? { removidos: getData().lancamentos.filter((l) => escolhasFinais.some((e) => e.escolha === 'duplicada' && e.id === l.id)) } : {}),
+        ...(escolhasFinais.some((e) => e.escolha === 'duplicada') || apagados.length ? { removidos: [...getData().lancamentos.filter((l) => escolhasFinais.some((e) => e.escolha === 'duplicada' && e.id === l.id)), ...apagados] } : {}),
+        ...(ajustados.length ? { ajustados } : {}),
         ...(confParc && (confParc.vieram.length || confParc.naoVieram.length || faltandoProx.length) ? { parcelas: {
           vieram: confParc.vieram.length,
           naoVieram: [...confParc.naoVieram.map((p) => ({ id: p.lanc.id, desc: p.lanc.desc, i: p.i, n: p.n, valor: p.valor, escolha: escolhaDe(p) ?? 'depois' })),
@@ -184,6 +200,7 @@ export function ImportarSheet({ cartaoId }: { cartaoId?: string }) {
   };
 
   const alternar = (id: string) => setItens((xs) => xs!.map((i) => (i.id === id ? { ...i, incluir: !i.incluir } : i)));
+  const marcarMesma = (id: string, mesma: boolean) => setItens((xs) => xs!.map((i) => (i.id === id ? { ...i, incluir: !mesma } : i)));
   const mudarCat = (id: string, cat: string) => { setItens((xs) => xs!.map((i) => (i.id === id ? { ...i, cat, ico: catE(cat) } : i))); setCatAberta(null); };
 
   // ---------- passo 1: escolher ----------
@@ -300,6 +317,47 @@ export function ImportarSheet({ cartaoId }: { cartaoId?: string }) {
                     : <>Usar <b>{brl(a.tipicoSugerido)}</b> como gasto típico <b>à vista</b> do {cartao.nome}</>}</span></label>
                 <div className="dim hint tip-s">Esta fatura: {brl(a.total - a.avistaTipico)} em parcelas e fixos + {brl(a.avistaTipico)} à vista. As parcelas já entram sozinhas; o típico prevê só as compras à vista. Mês fora do normal? Deixe desmarcado.</div>
               </div>
+            )}
+          </div>
+        )}
+
+        {(iguais > 0 || provaveis.length > 0 || semPar.length > 0) && (
+          <div className="rep">
+            <div className="rep-h"><Ico n="semDuplicar" size={18} /><b>Conferência com o que você lançou</b></div>
+            {iguais > 0 && <div className="rep-ok"><span className="cp-i ok">✓</span>{iguais} {iguais === 1 ? 'compra já estava lançada' : 'compras já estavam lançadas'} (mesmo valor e data) — não {iguais === 1 ? 'entra' : 'entram'} de novo</div>}
+            {provaveis.length > 0 && (
+              <>
+                <div className="rep-warn"><span className="cp-i warn">!</span>{provaveis.length} {provaveis.length === 1 ? 'parece já lançada' : 'parecem já lançadas'} — confira</div>
+                {provaveis.map((i) => {
+                  const x = lancDe(i.jaLancado);
+                  return (
+                    <div key={i.id} className="rep-row">
+                      <div className="rep-row-t"><span>{nomeExib(i.desc)} <span className="dim">· {dm(i.data)}</span></span><b className="num">{brl(-i.valor)}</b></div>
+                      {x && <div className="rep-voce">Você lançou: <b>{nomeExib(x.desc) || catN(x.cat)}</b> · {dm(x.data)} · <b className="num">{brl(x.tipo === 'saida' ? -x.valor : x.valor)}</b>{i.parecido && (i.parecido.dv > 1 || i.parecido.dd > 0) ? <span className="dim"> ({[i.parecido.dv > 1 ? `${brl(i.parecido.dv)} de diferença` : '', i.parecido.dd > 0 ? `${i.parecido.dd} ${i.parecido.dd === 1 ? 'dia' : 'dias'}` : ''].filter(Boolean).join(' · ')})</span> : null}</div>}
+                      <div className="rep-chips">
+                        <button className={`chip ${!i.incluir ? 'on' : ''}`} aria-pressed={!i.incluir} onClick={() => marcarMesma(i.id, true)}>É a mesma</button>
+                        <button className={`chip ${i.incluir ? 'on' : ''}`} aria-pressed={i.incluir} onClick={() => marcarMesma(i.id, false)}>São diferentes</button>
+                      </div>
+                    </div>
+                  );
+                })}
+                <label className="imp-opt rep-ck"><input type="checkbox" checked={usarBanco} onChange={(e) => setUsarBanco(e.target.checked)} /><span>Quando for a mesma, usar o valor e a data do banco</span></label>
+              </>
+            )}
+            {semPar.length > 0 && (
+              <>
+                <div className="rep-warn rep-sem"><span className="cp-i warn">!</span>{semPar.length} {semPar.length === 1 ? 'lançamento seu desta fatura não está no arquivo' : 'lançamentos seus desta fatura não estão no arquivo'}</div>
+                <div className="dim hint">Se a compra veio no arquivo com outro valor ou nome, apague a sua pra não ficar repetida. Se ainda não passou no cartão, mantenha.</div>
+                {semPar.map((x) => (
+                  <div key={x.id} className="rep-row">
+                    <div className="rep-row-t"><span>{nomeExib(x.desc) || catN(x.cat)} <span className="dim">· {dm(x.data)}</span></span><b className="num">{brl(x.tipo === 'saida' ? -x.valor : x.valor)}</b></div>
+                    <div className="rep-chips">
+                      <button className={`chip ${!apagarSemPar.has(x.id) ? 'on' : ''}`} aria-pressed={!apagarSemPar.has(x.id)} onClick={() => setApagarSemPar((s) => { const n = new Set(s); n.delete(x.id); return n; })}>Manter</button>
+                      <button className={`chip ${apagarSemPar.has(x.id) ? 'on' : ''}`} aria-pressed={apagarSemPar.has(x.id)} onClick={() => setApagarSemPar((s) => new Set(s).add(x.id))}>Apagar (é repetida)</button>
+                    </div>
+                  </div>
+                ))}
+              </>
             )}
           </div>
         )}

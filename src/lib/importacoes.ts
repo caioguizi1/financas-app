@@ -13,6 +13,7 @@ export function registrar(d: Data, r: Omit<Importacao, 'id' | 'quando'>): Data {
   const anterior = (d.importacoes ?? []).find((x) => !resto.includes(x));
   if (anterior) nova.ids = [...new Set([...anterior.ids, ...nova.ids])];
   if (anterior?.removidos?.length) nova.removidos = [...anterior.removidos, ...(nova.removidos ?? [])];
+  if (anterior?.ajustados?.length) nova.ajustados = [...anterior.ajustados, ...(nova.ajustados ?? []).filter((b) => !anterior.ajustados!.some((a) => a.id === b.id))]; // vale a cópia mais antiga
   return { ...d, importacoes: [...resto, nova] };
 }
 
@@ -32,7 +33,8 @@ export function remover(d: Data, id: string): Data {
   // v2.64: parcelas encerradas (antecipada/cancelada) nesta importação voltam a valer
   const existe = new Set(d.lancamentos.map((l) => l.id));
   const voltam = (r.removidos ?? []).filter((l) => !existe.has(l.id)); // repetidas apagadas nesta importação voltam
-  const lancamentos = [...d.lancamentos.filter((l) => !ids.has(l.id)), ...voltam].map((l) => {
+  const antes = new Map((r.ajustados ?? []).map((l) => [l.id, l])); // v2.73: valor/data de antes de "é o mesmo"
+  const lancamentos = [...d.lancamentos.filter((l) => !ids.has(l.id)), ...voltam].map((l) => antes.get(l.id) ?? l).map((l) => {
     if (!l.fimParcelas || l.fimParcelas.venc !== r.venc || l.cartaoId !== r.cartaoId) return l;
     const { fimParcelas: _f, ...sem } = l;
     return sem;

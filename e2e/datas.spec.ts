@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { vazio } from './dados';
-import { abrir, dados, evidencia } from './util';
+import { abrir, abrirTeclado, dados, evidencia } from './util';
 
 /**
  * v2.53 — relato do app real (Entrada, "Renda extra"):
@@ -15,11 +15,8 @@ const saldoHoje = async (p: Page) => (await p.locator('main.on .hero .big').inne
 async function novaEntrada(p: Page, cents: string) {
   await p.locator('.fab').tap();
   await p.locator('.sheet .seg button', { hasText: 'Entrada' }).tap();
-  await p.locator('.sheet .amount.tap').tap();
-  // v2.66.3: com a máquina carregada, o toque no valor às vezes chegava antes da janela terminar de abrir e o
-  // teclado não aparecia (o teste ficava 1 min esperando a tecla). Confere que abriu; se não, toca de novo.
-  if (!(await p.locator('.sheet .tec').isVisible())) { await p.waitForTimeout(400); if (!(await p.locator('.sheet .tec').isVisible())) await p.locator('.sheet .amount.tap').tap(); }
-  await p.locator('.sheet .tec .key').first().waitFor();
+  // v2.66.3/v2.73: com a máquina carregada o 1º toque no valor às vezes não abre o teclado — o helper tenta de novo
+  await abrirTeclado(p, 'tap');
   for (const k of cents) await p.locator(`.sheet .key[aria-label="${k}"]`).tap();
   await p.locator('.sheet .tec-ok').tap();
   await p.locator('.sheet .smart-desc input').fill('Venda');

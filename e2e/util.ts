@@ -41,12 +41,14 @@ export async function aba(page: Page, nome: string) {
  */
 export async function abrirTeclado(page: Page, modo: 'click' | 'tap' = 'click') {
   const v = page.locator('.sheet .amount.tap').first();
-  await (modo === 'tap' ? v.tap() : v.click());
-  if (!(await page.locator('.sheet .tec').isVisible())) {
-    await page.waitForTimeout(400);
-    if (!(await page.locator('.sheet .tec').isVisible())) await (modo === 'tap' ? v.tap() : v.click());
+  const tecla = page.locator('.sheet .tec .key').first();
+  // v2.73: até 3 toques, esperando a tecla aparecer de verdade (sob carga o 1º toque pode cair no meio da subida)
+  for (let n = 0; n < 3; n++) {
+    await (modo === 'tap' ? v.tap() : v.click());
+    if (await tecla.waitFor({ state: 'visible', timeout: 2500 }).then(() => true, () => false)) break;
   }
-  await page.locator('.sheet .tec .key').first().waitFor();
+  await tecla.waitFor();
+  await page.waitForTimeout(150); // o teclado termina de subir (tecla estável)
 }
 
 export async function novoLancamento(page: Page, centavos: string, desc?: string) {

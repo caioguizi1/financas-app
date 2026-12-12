@@ -295,8 +295,60 @@ export function lerArquivo(nome: string, texto: string, hoje: ISODate): { linhas
 }
 
 // ---------------- revisão ----------------
-export type Motivo = 'duplicado' | 'parcela' | 'fixo' | 'pagamento' | 'entrada';
-export interface Item extends Linha { id: string; cat: string; ico: string; incluir: boolean; motivo?: Motivo; /** lançamento já existente que é esta mesma compra */ jaLancado?: string }
+export type Motivo = 'duplicado' | 'provavel' | 'parcela' | 'fixo' | 'pagamento' | 'entrada';
+export interface Item extends Linha {
+  id: string; cat: string; ico: string; incluir: boolean; motivo?: Motivo;
+  /** lançamento já existente que é esta mesma compra */
+  jaLancado?: string;
+  /** v2.73 · `provavel`: quanto difere do lançamento parecido (centavos e dias) — pra confirmar antes de importar */
+  parecido?: { dv: number; dd: number };
+}
+
+/** v2.73 · Mesmo nome (ou o começo dele) — "UBER *TRIP" × "Uber", "PADARIA BOA" × "padaria". */
+function nomesParecidos(a0: string, b0: string): boolean {
+  const a = normalizar(a0).replace(/[^a-z0-9 ]/g, ' ').trim(), b = normalizar(b0).replace(/[^a-z0-9 ]/g, ' ').trim();
+  if (!a || !b) return false;
+  if (a === b || a.replace(/\s/g, '') === b.replace(/\s/g, '')) return true;
+  const pa = a.split(/\s+/).filter((w) => w.length >= 4), pb = b.split(/\s+/).filter((w) => w.length >= 4);
+  return pa.some((w) => pb.some((v) => v.startsWith(w) || w.startsWith(v)));
+}
+
+/**
+ * v2.73 · Lançamentos do app que são a mesma compra de uma linha da fatura. Casamento global: cada lançamento do app
+ * com UMA linha só, a mais parecida primeiro (antes era a 1ª que aparecesse — dois cafés iguais podiam virar um).
+ * - `exato`: mesmo valor (±1 centavo) e até 3 dias → já lançado, não entra;
+ * - `provavel`: valor perto (até R$ 1 ou 5%) e até 5 dias, ou mesmo valor até 7 dias, ou nome parecido com até
+ *   R$ 2/10% e 7 dias → "parece já lançado": fica de fora, mas pra você confirmar antes de importar.
+ */
+export function parearRepetidos(D: Data, linhas: Linha[], tipo: TipoImport, cartao?: Cartao): Map<number, { x: Lancamento; certeza: 'exato' | 'provavel'; dv: number; dd: number }> {
+  const pares: { k: number; x: Lancamento; certeza: 'exato' | 'provavel'; dv: number; dd: number; nota: number }[] = [];
+  linhas.forEach((l, k) => {
+    if (!l.valor || PAGAMENTO.test(normalizar(l.desc)) || (l.parcela && cartao)) return; // parcelas têm regra própria
+    const ehSaida = l.valor > 0, v0 = Math.abs(l.valor);
+    for (const x of D.lancamentos) {
+      if ((tipo === 'fatura') !== !!x.cartaoId || (cartao && x.cartaoId && x.cartaoId !== cartao.id)) continue;
+      if (x.tipo !== (ehSaida ? 'saida' : 'entrada') || x.cat === 'fatura' || x.antecipacaoDe) continue;
+      const parc = x.parcelas && x.parcelas > 1;
+      const v = parc ? Math.round(x.valor / x.parcelas!) : x.valor;
+      const dv = Math.abs(v - v0);
+      const dd = Math.abs(parse(x.data).getTime() - parse(l.data).getTime()) / 86400000;
+      const exato = (dv <= (x.parcelas ?? 1) || x.valor === v0) && dd <= 3;
+      const nome = nomesParecidos(x.desc, l.desc);
+      const provavel = !parc && ((dv <= Math.max(100, Math.round(v0 * 0.05)) && dd <= 5) || (dv <= 1 && dd <= 7) || (nome && dv <= Math.max(200, Math.round(v0 * 0.1)) && dd <= 7));
+      if (!exato && !provavel) continue;
+      const nota = (exato ? 0 : 1) + dv / Math.max(v0, 1) + dd * 0.05 + (nome ? 0 : 0.2) + (x.importado ? 0.3 : 0);
+      pares.push({ k, x, certeza: exato ? 'exato' : 'provavel', dv, dd: Math.round(dd), nota });
+    }
+  });
+  const out = new Map<number, { x: Lancamento; certeza: 'exato' | 'provavel'; dv: number; dd: number }>();
+  const usados = new Set<string>();
+  for (const p of pares.sort((a, b) => a.nota - b.nota)) {
+    if (out.has(p.k) || usados.has(p.x.id)) continue;
+    usados.add(p.x.id);
+    out.set(p.k, { x: p.x, certeza: p.certeza, dv: p.dv, dd: p.dd });
+  }
+  return out;
+}
 
 const PAGAMENTO = /pagamento (de )?fatura|pagamento recebido|pagamento via|pagamento em conta|pgto fatura|pag fatura|pagto fatura|pagamento efetuado|credito de pagamento|pagamento debito automatico/;
 
@@ -305,7 +357,8 @@ export function preparar(D: Data, linhas: Linha[], tipo: TipoImport, cartao?: Ca
   const sinal = tipo === 'fatura' && linhas.filter((l) => l.valor < 0).length > linhas.length / 2 ? -1 : 1;
   const mk = monthKey(linhas[0]?.data ?? dateOf(2000, 0, 1));
   const usados = new Set<string>(); // v2.64.2: cada compra do app casa com uma linha só do PDF
-  return linhas.map((l0) => {
+  const repetidos = parearRepetidos(D, linhas.map((l0) => ({ ...l0, valor: l0.valor * sinal })), tipo, cartao);
+  return linhas.map((l0, k) => {
     const l = { ...l0, valor: l0.valor * sinal };
     const ehSaida = l.valor > 0;
     let sug = sugerir(l.desc, ehSaida ? 'saida' : 'entrada', D.aprendido);
@@ -339,8 +392,12 @@ export function preparar(D: Data, linhas: Linha[], tipo: TipoImport, cartao?: Ca
       const mesma = cand.sort((a, b) => nota(a) - nota(b))[0];
       if (mesma) { usados.add(mesma.id); return { ...it, incluir: false, motivo: 'parcela', jaLancado: mesma.id }; }
     }
-    // duplicado: mesmo valor, ±3 dias, mesmo meio
-    const dup = D.lancamentos.find((x) => {
+    // v2.73: à vista (e parcela sem par acima) → casamento global com o que já está no app (exato ou provável)
+    const par = repetidos.get(k);
+    if (par?.certeza === 'exato') return { ...it, incluir: false, motivo: 'duplicado', jaLancado: par.x.id };
+    if (par) return { ...it, incluir: false, motivo: 'provavel', jaLancado: par.x.id, parecido: { dv: par.dv, dd: par.dd } };
+    // parcela sem compra parecida: duplicado pelo jeito de antes (mesmo valor, ±3 dias, mesmo meio)
+    const dup = l.parcela && D.lancamentos.find((x) => {
       if ((tipo === 'fatura') !== !!x.cartaoId || (cartao && x.cartaoId && x.cartaoId !== cartao.id)) return false;
       if (x.tipo !== (ehSaida ? 'saida' : 'entrada')) return false; // crédito só bate com crédito; compra com compra
       const v = x.parcelas && x.parcelas > 1 ? Math.round(x.valor / x.parcelas) : x.valor;
@@ -354,6 +411,18 @@ export function preparar(D: Data, linhas: Linha[], tipo: TipoImport, cartao?: Ca
     if (fixo) return { ...it, incluir: false, motivo: 'fixo' };
     return it;
   });
+}
+
+/**
+ * v2.73 · O que você lançou à mão neste cartão, cai NESTA fatura e não achou par em nenhuma linha do PDF. Se a compra
+ * estiver no PDF com outro valor/data, importar deixaria as duas — por isso aparece pra você decidir (manter ou apagar).
+ */
+export function seusSemPar(D: Data, itens: Item[], cartao: Cartao, venc: ISODate): Lancamento[] {
+  const casados = new Set(itens.map((i) => i.jaLancado).filter(Boolean) as string[]);
+  const meus = D.lancamentos.filter((x) => x.cartaoId === cartao.id && !x.importado && !(x.parcelas && x.parcelas > 1) && x.cat !== 'fatura' && !x.antecipacaoDe && !casados.has(x.id));
+  if (!meus.length) return [];
+  const nesta = new Set(eventosEntre({ ...D, recorrentes: [], lancamentos: meus }, addDays(venc, -70), addDays(venc, 40)).filter((e) => e.venc === venc).map((e) => e.ref));
+  return meus.filter((x) => nesta.has(x.id)).sort((a, b) => a.data.localeCompare(b.data));
 }
 
 /**

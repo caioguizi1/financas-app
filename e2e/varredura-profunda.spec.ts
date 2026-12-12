@@ -24,7 +24,7 @@ async function marcar(page: Page, escopo: string) {
     const re = new RegExp(proib, 'i');
     const vistos = new Set<string>();
     const s = [...raiz.querySelectorAll<HTMLElement>('.item, .row-item, .row, button, [role=button], .wparc, .fat-card, .wmini-b')].filter((e) => {
-      if (e.closest('.sheet-head, .keypad, .tec, .sa, .sair, .seg, .chips, .stepper, .cp-chips')) return false;
+      if (e.closest('.sheet-head, .keypad, .tec, .sa, .sair, .seg, .chips, .stepper, .cp-chips, .rep-chips')) return false;
       if (e.matches('[disabled], input, [role=switch], .switch, .chip') || e.querySelector('input[type=checkbox], [role=switch]')) return false;
       if (!e.checkVisibility({ opacityProperty: true, visibilityProperty: true })) return false;
       const r = e.getBoundingClientRect(); if (!r.width || !r.height) return false;

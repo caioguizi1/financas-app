@@ -199,4 +199,6 @@ export interface Importacao {
   parcelas?: { vieram: number; naoVieram: { id: string; desc: string; i: number; n: number; valor: number; escolha: 'antecipada' | 'cancelada' | 'depois' | 'duplicada' }[] };
   /** v2.64.2 · Compras repetidas apagadas nesta importação (cópia, pra desfazer). */
   removidos?: Lancamento[];
+  /** v2.73 · Lançamentos seus que ganharam o valor/data do banco ao confirmar "é o mesmo" (cópia de antes, pra desfazer). */
+  ajustados?: Lancamento[];
 }

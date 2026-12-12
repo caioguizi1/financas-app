@@ -1,0 +1,6 @@
+Fatura Cartão Roxo
+Vencimento: 15/12/2026 | Fechamento: 08/12/2026
+Total da fatura R$ 226,50
+03/12 CAFETERIA FICTICIA 12,50
+05/12 UBER *TRIP 24,10
+01/12 MERCADO FICTICIO 189,90
