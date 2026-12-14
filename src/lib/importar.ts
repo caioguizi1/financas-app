@@ -305,7 +305,7 @@ export interface Item extends Linha {
 }
 
 /** v2.73 · Mesmo nome (ou o começo dele) — "UBER *TRIP" × "Uber", "PADARIA BOA" × "padaria". */
-function nomesParecidos(a0: string, b0: string): boolean {
+export function nomesParecidos(a0: string, b0: string): boolean {
   const a = normalizar(a0).replace(/[^a-z0-9 ]/g, ' ').trim(), b = normalizar(b0).replace(/[^a-z0-9 ]/g, ' ').trim();
   if (!a || !b) return false;
   if (a === b || a.replace(/\s/g, '') === b.replace(/\s/g, '')) return true;

@@ -1041,6 +1041,13 @@ html { touch-action: manipulation }
 .sair-t { font-weight: 700; font-size: 17px; text-align: center }
 .sair-s { color: var(--mut); font-size: 14px; text-align: center; margin-bottom: 4px }
 .sair .btn { width: 100% }
+/* v2.74 · "Parece que já foi lançado" */
+.ja-lista { display: grid; gap: 8px; margin: 2px 0 4px }
+.ja-it { background: var(--card2); border: 1px solid var(--line); border-radius: 14px; padding: 10px 12px }
+.ja-l1 { display: flex; justify-content: space-between; gap: 10px; font-size: 15px }
+.ja-l1 b:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0 }
+.ja-l2 { color: var(--mut); font-size: 13px; margin-top: 3px; line-height: 1.35 }
+.ja-voltar { color: var(--acc-hi); font-weight: 600; font-size: 14.5px; padding: 8px; justify-self: center }
 
 /* v2.45 simulador: referência "sem a compra" e o efeito de cada opção */
 .sim-base{display:flex;flex-direction:column;gap:2px;margin-bottom:10px;padding:10px 13px;border:1px dashed var(--line);border-radius:14px;font-size:13px;color:var(--mut)}

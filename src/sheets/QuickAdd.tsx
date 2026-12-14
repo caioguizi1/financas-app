@@ -1,4 +1,4 @@
-import { AnimatePresence } from 'motion/react';
+import { AnimatePresence, m } from 'motion/react';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { CAT_IN, CAT_OUT, catE, catN } from '../lib/categories';
 import { aprender, sugerir } from '../lib/smart';
@@ -22,6 +22,8 @@ import { normalizar } from '../lib/smart';
 import { DIAS_SEMANA, MES_CURTO, quando, type Freq } from '../lib/recorrencia';
 import { Aviso } from '../ui/Aviso';
 import { ParcelasEmAndamento } from '../ui/Antecipar';
+import { lancamentosParecidos, type Parecido } from '../lib/repetido';
+import { horaDeMs } from '../lib/hora';
 
 /** `inicial`: um lançamento NOVO já preenchido (ex.: vindo do simulador). */
 export function QuickAdd({ lanc, inicial }: { lanc?: Lancamento; inicial?: Partial<Lancamento> }) {
@@ -36,6 +38,8 @@ export function QuickAdd({ lanc, inicial }: { lanc?: Lancamento; inicial?: Parti
   // categoria escolhida à mão nesta tela? então a sugestão não sobrescreve.
   // Editando: mantém a categoria salva até você trocar o nome — aí a sugestão do nome novo vale.
   const [manual, setManual] = useState(false);
+  const [parecidos, setParecidos] = useState<Parecido[] | null>(null); // v2.74: "parece que já foi lançado"
+
   const sug = useMemo(() => sugerir(l.desc, l.tipo, D.aprendido), [l.desc, l.tipo, D.aprendido]);
 
   const cats = useMemo(() => {
@@ -135,12 +139,17 @@ export function QuickAdd({ lanc, inicial }: { lanc?: Lancamento; inicial?: Parti
       aprendido: desc ? aprender(d.aprendido ?? {}, desc, l.tipo, cat, rec.ico) : d.aprendido }));
     toast(`Fixo criado · ${rotuloFixo.toLowerCase()}`, () => restore(before));
   };
-  const salvar = () => {
+  const salvar = (mesmoAssim = false) => {
     if (!l.valor) return;
     if (fixo) return salvarFixo();
     const final: Lancamento = { ...l, valor: total, cat, ico: ico !== catE(cat) ? ico : undefined, desc: l.desc.trim(), cartaoId: l.tipo === 'saida' && meio === 'credito' ? l.cartaoId : null, parcelas,
       meio: l.tipo === 'saida' ? meio : undefined, adiar: !cartao && parcelas > 1 ? desloc : undefined };
     if (!final.hora) delete final.hora;
+    // v2.74: lançamento novo muito parecido com um que já existe → pergunta antes ("lancei duas vezes?")
+    if (novo && !mesmoAssim) {
+      const ps = lancamentosParecidos(getData(), final);
+      if (ps.length) { setParecidos(ps); return; }
+    }
     closeSheet();
     if (novo) {
       const before = getData();
@@ -302,9 +311,45 @@ export function QuickAdd({ lanc, inicial }: { lanc?: Lancamento; inicial?: Parti
       <div className="sl-foot">
       <TecladoRecolhivel aberto={tec.aberto} onOk={tec.fechar}><Keypad small value={l.valor} onChange={(valor) => set({ valor })} /></TecladoRecolhivel>
       <div className="actions tight">
-        <Button disabled={!l.valor} onClick={salvar}>{fixo ? (dupFixo ? 'Salvar outro fixo mesmo assim' : 'Salvar como fixo') : novo ? 'Lançar' : 'Salvar'}</Button>
+        <Button disabled={!l.valor} onClick={() => salvar()}>{fixo ? (dupFixo ? 'Salvar outro fixo mesmo assim' : 'Salvar como fixo') : novo ? 'Lançar' : 'Salvar'}</Button>
       </div>
       </div>
+      <AnimatePresence>
+        {parecidos && <JaLancado ps={parecidos} onVoltar={() => setParecidos(null)} onNao={() => { setParecidos(null); closeSheet(); toast('Nada foi lançado'); }} onSim={() => { setParecidos(null); salvar(true); }} />}
+      </AnimatePresence>
     </div>
+  );
+}
+
+const quandoFoi = (p: Parecido) =>
+  p.l.importado ? 'veio da importação da fatura'
+    : p.minutos === undefined ? ''
+      : p.minutos < 1 ? 'lançado agora há pouco'
+        : p.minutos < 60 ? `lançado há ${p.minutos} min (às ${horaDeMs(p.l.criado!)})`
+          : p.minutos < 24 * 60 && new Date(p.l.criado!).toDateString() === new Date().toDateString() ? `lançado hoje às ${horaDeMs(p.l.criado!)}`
+            : `lançado em ${new Date(p.l.criado!).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' })} às ${horaDeMs(p.l.criado!)}`;
+
+/** v2.74 · "Parece que já foi lançado" — mostra o(s) parecido(s) e deixa escolher. O padrão (botão principal) é não lançar. */
+function JaLancado({ ps, onVoltar, onNao, onSim }: { ps: Parecido[]; onVoltar: () => void; onNao: () => void; onSim: () => void }) {
+  const D = getData();
+  const pag = (x: Lancamento) => (x.tipo === 'entrada' ? 'entrada' : x.cartaoId ? D.cartoes.find((c) => c.id === x.cartaoId)?.nome ?? 'cartão' : x.meio === 'boleto' ? 'boleto' : 'Pix/débito');
+  return (
+    <m.div className="sair-wrap" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.16 }}>
+      <m.div className="sair ja" role="alertdialog" aria-labelledby="ja-t" initial={{ y: 24 }} animate={{ y: 0 }} exit={{ y: 24 }} transition={{ type: 'spring', stiffness: 520, damping: 40 }}>
+        <div id="ja-t" className="sair-t">Parece que já foi lançado</div>
+        <div className="sair-s">{ps.length === 1 ? 'Achei um lançamento muito parecido' : `Achei ${ps.length} lançamentos muito parecidos`} (valor, data e forma de pagamento). Quer lançar de novo?</div>
+        <div className="ja-lista">
+          {ps.map((p) => (
+            <div key={p.l.id} className="ja-it">
+              <div className="ja-l1"><b>{nomeExib(p.l.desc) || catN(p.l.cat)}</b><b className="num">{brl(p.l.tipo === 'saida' ? -p.l.valor : p.l.valor)}</b></div>
+              <div className="ja-l2">{dm(p.l.data)} · {pag(p.l)}{(p.l.parcelas ?? 1) > 1 ? ` · ${p.l.parcelas}x` : ''}{quandoFoi(p) ? ` · ${quandoFoi(p)}` : ''}</div>
+            </div>
+          ))}
+        </div>
+        <button className="btn primary" onClick={onNao}>Não lançar — já está lá</button>
+        <button className="btn ghost" onClick={onSim}>Lançar mesmo assim</button>
+        <button className="ja-voltar" onClick={onVoltar}>Voltar e editar</button>
+      </m.div>
+    </m.div>
   );
 }
