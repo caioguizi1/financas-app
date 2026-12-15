@@ -7,7 +7,7 @@ import { useMemo, useState } from 'react';
 import { useValoresOcultos } from '../lib/oculto';
 import { catN } from '../lib/categories';
 import { addMonths, dm, MES, MESL, monthKey, today } from '../lib/dates';
-import { gastosDoMes, historicoCat, resumoGastos, type CatMes } from '../lib/gastosMes';
+import { diferencaReais, gastosDoMes, historicoCat, periodoComparado, resumoGastos, subiuDeVerdade, type CatMes } from '../lib/gastosMes';
 import { brl } from '../lib/money';
 import { fatiasRosca } from '../lib/rosca';
 import { getData, openSheet, useData, useUI, fecharTudo } from '../store';
@@ -23,13 +23,14 @@ const MAX_LINHAS = 5;
 const R = 70, C = 2 * Math.PI * R, GAP = 3;
 
 /** Variação em relação ao mês passado: verde se gastou menos, âmbar se gastou mais. */
-function Variacao({ agora, antes, mk }: { agora: number; antes: number; mk: string }) {
+function Variacao({ agora, antes, mk, contra }: { agora: number; antes: number; mk: string; contra?: string }) {
   if (!antes) return null;
   const p = Math.round(((agora - antes) / antes) * 100);
-  if (p === 0) return <span className="pf-var">igual a {nomeMes(addMonths(mk, -1))}</span>;
+  const quem = contra ?? nomeMes(addMonths(mk, -1));
+  if (p === 0) return <span className="pf-var">igual a {quem}</span>;
   return (
     <span className={`pf-var ${p < 0 ? 'menos' : 'mais'}`}>
-      {p > 0 ? '+' : '−'}{Math.abs(p)}% que {nomeMes(addMonths(mk, -1))}
+      {p > 0 ? '+' : '−'}{Math.abs(p)}% que {quem}
     </span>
   );
 }
@@ -70,6 +71,8 @@ export function ParaOndeFoi() {
   const resto = g.cats.slice(linhas.length);
   const maior = g.cats[0]?.total ?? 1;
   const resumo = resumoGastos(g, catN);
+  const periodo = periodoComparado(g);
+  const algumSubiu = linhas.some(subiuDeVerdade);
 
   return (
     <>
@@ -84,7 +87,7 @@ export function ParaOndeFoi() {
             <Rosca cats={linhas} resto={resto} total={g.total} />
             <div className="pf-lado">
               <Variacao agora={g.total} antes={g.totalAntes} mk={mk} />
-              {g.ateDia && g.totalAntes > 0 && <small className="pf-cmp">comparando até o dia {g.ateDia}</small>}
+              {!periodo.inteiro && g.totalAntes > 0 && <small className="pf-cmp">comparado a {periodo.curto}</small>}
               {resumo && <span className="pf-resumo">{resumo}</span>}
             </div>
           </div>
@@ -95,14 +98,18 @@ export function ParaOndeFoi() {
 
       {g.cats.length > 0 && (
         <div className="pf-lista">
+          {algumSubiu && <div className="pf-leg"><b className="pf-sobe" aria-hidden>↑</b> quanto subiu em relação a {periodo.curto}</div>}
           {linhas.map((c) => {
-            const subiu = c.antes > 0 && c.total - c.antes >= 5_000 && c.total / c.antes >= 1.15;
+            const subiu = subiuDeVerdade(c);
             return (
               <button key={c.cat} className="pf-linha" onClick={() => openSheet(<CategoriaMes cat={c.cat} mk={mk} />)}>
                 <CatTile cat={c.cat} />
                 <span className="pf-meio">
-                  <span className="pf-t"><b>{catN(c.cat)}{subiu && <small className="pf-sobe"> ↑ {brl(c.total - c.antes).replace(/,\d\d$/, '')}</small>}</b><b className="num">{brl(c.total)}</b></span>
-                  <span className="pf-barra"><i style={{ width: `${Math.max(3, (c.total / maior) * 100)}%`, background: corDe(c.cat) }} /></span>
+                  <span className="pf-t"><b>{catN(c.cat)}</b><b className="num">{brl(c.total)}</b></span>
+                  <span className="pf-bl">
+                    <span className="pf-barra"><i style={{ width: `${Math.max(3, (c.total / maior) * 100)}%`, background: corDe(c.cat) }} /></span>
+                    {subiu && <small className="pf-sobe" aria-label={`subiu ${diferencaReais(c)} em relação a ${periodo.curto}`}>↑ {diferencaReais(c)}</small>}
+                  </span>
                 </span>
                 <span className="pf-pct num">{Math.round(c.pct * 100)}%</span>
               </button>
@@ -131,6 +138,9 @@ export function CategoriaMes({ cat, mk }: { cat: string; mk: string }) {
   const g = gastosDoMes(D, mk, hoje);
   const c = g.cats.find((x) => x.cat === cat);
   const hist = historicoCat(D, cat, mk, hoje);
+  const periodo = periodoComparado(g);
+  const antInteiro = periodo.inteiro ? 0 : gastosDoMes(D, addMonths(mk, -1), hoje).cats.find((x) => x.cat === cat)?.total ?? 0;
+  const maiusc = (t: string) => t.charAt(0).toUpperCase() + t.slice(1);
   const maxH = Math.max(1, ...hist.map((h) => h.total));
   const verNoExtrato = () => {
     fecharTudo();
@@ -145,9 +155,15 @@ export function CategoriaMes({ cat, mk }: { cat: string; mk: string }) {
         <CatTile cat={cat} />
         <span>
           <b className="num">{brl(c.total)}</b>
-          <small>{Math.round(c.pct * 100)}% dos gastos{c.antes > 0 && <> · <Variacao agora={c.total} antes={c.antes} mk={mk} /></>}</small>
+          <small>{Math.round(c.pct * 100)}% dos gastos{c.antes > 0 && <> · <Variacao agora={c.total} antes={c.antes} mk={mk} contra={periodo.curto} /></>}</small>
         </span>
       </div>
+      {!periodo.inteiro && (c.antes > 0 || antInteiro > 0) && (
+        <div className="pf-cmpbox">
+          <span><small>{maiusc(periodo.texto)}</small><b className="num">{brl(c.antes)}</b></span>
+          <span><small>{maiusc(periodo.mes)} inteiro</small><b className="num">{brl(antInteiro)}</b></span>
+        </div>
+      )}
       <div className="pf-hist" role="img" aria-label={`Últimos 4 meses: ${hist.map((h) => `${MES[Number(h.mk.slice(5, 7)) - 1]} ${brl(h.total)}`).join(', ')}`}>
         <span className="pf-hist-t">Últimos 4 meses</span>
         <div className="pf-hist-b">

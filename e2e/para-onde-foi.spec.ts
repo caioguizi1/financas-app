@@ -37,7 +37,8 @@ test.describe('Início · Para onde foi', () => {
     await expect(linhas.nth(1)).toContainText('Mercado'); await expect(linhas.nth(1)).toContainText('R$ 399,30'); await expect(linhas.nth(1)).toContainText('16%');
     await expect(linhas.nth(1)).toContainText('↑ R$ 199'); // mercado subiu (200 → 399,30)
     await expect(page.locator('.pf-var')).toHaveText('+9% que outubro'); // 2.499,30 ÷ 2.300
-    await expect(page.locator('.pf-cmp')).toHaveText('comparando até o dia 25');
+    await expect(page.locator('.pf-cmp')).toHaveText('comparado a 1\u2060–\u206025 de outubro');
+    await expect(page.locator('.pf-leg')).toHaveText('↑ quanto subiu em relação a 1\u2060–\u206025 de outubro');
     await evidencia(page, info, '1. Para onde foi · novembro');
     await page.getByRole('button', { name: 'Próximo mês' }).isDisabled();
     await page.getByRole('button', { name: 'Mês anterior' }).click();

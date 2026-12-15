@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { gastosDoMes, historicoCat, resumoGastos } from './gastosMes';
+import { diferencaReais, gastosDoMes, historicoCat, periodoComparado, resumoGastos } from './gastosMes';
 import type { Data, Lancamento } from './types';
 
 const HOJE = '2026-11-26';
@@ -43,7 +43,7 @@ describe('Para onde foi (gastos do mês por categoria)', () => {
     expect(m.total).toBe(100_000);
     expect(m.cats.map((c) => [c.cat, c.pct, c.antes])).toEqual([['casa', 0.6, 0], ['mercado', 0.4, 20_000]]);
     expect(m.totalAntes).toBe(20_000);
-    expect(resumoGastos(m, (c) => c)).toMatch(/^casa leva 60%\. mercado subiu R\$\s200 em relação ao mês passado\.$/);
+    expect(resumoGastos(m, (c) => c)).toMatch(/^casa é a maior fatia \(60%\)\. mercado subiu R\$\s200 em relação a 1\u2060–\u206026 de outubro\.$/);
   });
   it('mês em andamento compara com o mês passado até o mesmo dia', () => {
     const d = D([g('mercado', '2026-11-05', 10_000), g('mercado', '2026-10-05', 10_000), g('mercado', '2026-10-29', 50_000)]);
@@ -58,5 +58,35 @@ describe('Para onde foi (gastos do mês por categoria)', () => {
   it('fixo semanal: cada semana que já passou', () => {
     const d = D([], { recorrentes: [{ id: 'f', tipo: 'saida', desc: 'Feira', cat: 'mercado', valor: 8_000, dia: 1, inicio: '2026-11', freq: 'semanal', semana: 6 }] });
     expect(tot(d)).toEqual({ mercado: 24_000 }); // sábados 7, 14 e 21; o de 28 ainda não chegou
+  });
+
+  it('v2.74.1: diz contra o quê comparou (mesmo período ou mês inteiro)', () => {
+    expect(periodoComparado({ mk: '2026-12', ateDia: 14 })).toMatchObject({ inteiro: false, texto: 'de 1 a 14 de novembro', curto: '1\u2060–\u206014 de novembro' });
+    expect(periodoComparado({ mk: '2026-12', ateDia: 1 })).toMatchObject({ inteiro: false, texto: '1º de novembro' });
+    expect(periodoComparado({ mk: '2026-12', ateDia: 30 })).toMatchObject({ inteiro: true, texto: 'novembro' }); // novembro tem 30 dias
+    expect(periodoComparado({ mk: '2026-03', ateDia: 29 })).toMatchObject({ inteiro: true, texto: 'fevereiro' });
+    expect(periodoComparado({ mk: '2026-11' })).toMatchObject({ inteiro: true, texto: 'outubro' });
+  });
+  it('v2.74.1: mês fechado compara com o mês anterior inteiro', () => {
+    const d = D([g('casa', '2026-10-02', 60_000), g('mercado', '2026-10-03', 40_000), g('mercado', '2026-09-28', 20_000)]);
+    expect(resumoGastos(gastosDoMes(d, '2026-10', HOJE), (c) => c)).toMatch(/^casa é a maior fatia \(60%\)\. mercado subiu R\$\s200 em relação a setembro\.$/);
+  });
+  it('v2.74.1: seta e frase usam o mesmo arredondamento', () => {
+    expect(diferencaReais({ total: 143_618, antes: 75_090 })).toMatch(/^R\$\s685$/); // 685,28
+    expect(diferencaReais({ total: 143_618, antes: 75_000 })).toMatch(/^R\$\s686$/); // 686,18
+    const d = D([g('pets', '2026-11-05', 143_618), g('pets', '2026-10-05', 75_000)]);
+    const m = gastosDoMes(d, '2026-11', HOJE);
+    expect(resumoGastos(m, (c) => c)).toContain(diferencaReais(m.cats[0]));
+  });
+  it('v2.74.1: uma categoria só', () => {
+    expect(resumoGastos(gastosDoMes(D([g('pets', '2026-11-05', 10_000)]), '2026-11', HOJE), (c) => c)).toBe('Tudo foi em pets.');
+  });
+});
+describe('v2.74.1: frase sem repetir o nome', () => {
+  it('a maior fatia também é a que mais subiu', () => {
+    const lanc = (cat: string, data: string, valor: number): Lancamento => ({ id: `x${data}${cat}`, tipo: 'saida', valor, cat, data, desc: cat, cartaoId: null, parcelas: 1, criado: 1, meio: 'pix' });
+    const d: Data = { v: 1, onboarded: true, perfil: { nome: 'x' }, saldo: { valor: 0, data: HOJE, ts: 1 }, uso: {}, cartoes: [], recorrentes: [],
+      lancamentos: [lanc('pets', '2026-11-05', 80_000), lanc('mercado', '2026-11-06', 20_000), lanc('pets', '2026-10-05', 30_000)] };
+    expect(resumoGastos(gastosDoMes(d, '2026-11', HOJE), (c) => c)).toMatch(/^pets é a maior fatia \(80%\) e subiu R\$\s500 em relação a 1\u2060–\u206026 de outubro\.$/);
   });
 });

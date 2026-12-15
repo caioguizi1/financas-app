@@ -6,7 +6,7 @@
  * - Fora: pagamento de fatura (senão as compras do cartão contariam duas vezes), estimativas, entradas.
  */
 import { brl } from './money';
-import { addMonths, dateOf, monthKey, parse } from './dates';
+import { addMonths, dateOf, MESL, monthKey, parse } from './dates';
 import { freqDe, ocorrencias } from './recorrencia';
 import { ativaEm } from './versions';
 import type { Data, ISODate } from './types';
@@ -72,12 +72,42 @@ export function historicoCat(D: Data, cat: string, mk: string, hoje: ISODate, n 
   }));
 }
 
-/** Uma frase: quem leva mais e o que mais subiu em relação ao mês passado (se subiu de verdade). */
+/** Subiu de verdade: pelo menos R$ 50 e 15% a mais que no período comparado. */
+export const subiuDeVerdade = (c: Pick<CatMes, 'total' | 'antes'>) => c.antes > 0 && c.total - c.antes >= 5_000 && c.total / c.antes >= 1.15;
+/** Diferença em reais redondos — a seta e a frase mostram o mesmo número. */
+export const diferencaReais = (c: Pick<CatMes, 'total' | 'antes'>) => brl(Math.round((c.total - c.antes) / 100) * 100).replace(/,00$/, '');
+
+/**
+ * Com o que o mês foi comparado. No mês em andamento é o mês anterior até o mesmo dia
+ * ("de 1 a 14 de novembro"); se esse dia já cobre o mês anterior inteiro, é o mês todo.
+ */
+export function periodoComparado(g: Pick<GastosMes, 'mk' | 'ateDia'>) {
+  const ant = addMonths(g.mk, -1);
+  const mes = MESL[Number(ant.slice(5, 7)) - 1];
+  const diasAnt = new Date(Number(ant.slice(0, 4)), Number(ant.slice(5, 7)), 0).getDate();
+  const inteiro = !g.ateDia || g.ateDia >= diasAnt;
+  const d = g.ateDia ?? diasAnt;
+  return {
+    inteiro,
+    mes,
+    /** "de 1 a 14 de novembro" · "1º de novembro" · "novembro" */
+    texto: inteiro ? mes : d === 1 ? `1º de ${mes}` : `de 1 a ${d} de ${mes}`,
+    /** "1–14 de novembro" (para rótulos curtos; o traço não quebra a linha) */
+    curto: inteiro ? mes : d === 1 ? `1º de ${mes}` : `1\u2060–\u2060${d} de ${mes}`,
+  };
+}
+
+/** Uma frase: a maior fatia e o que mais subiu (se subiu de verdade), dizendo contra o quê. */
 export function resumoGastos(g: GastosMes, nome: (cat: string) => string): string {
   if (!g.cats.length) return '';
   const top = g.cats[0];
-  const partes = [`${nome(top.cat)} leva ${Math.round(top.pct * 100)}%.`];
-  const subiu = g.cats.filter((c) => c.antes > 0 && c.total - c.antes >= 5_000 && c.total / c.antes >= 1.15).sort((a, b) => (b.total - b.antes) - (a.total - a.antes))[0];
-  if (subiu) partes.push(`${nome(subiu.cat)} subiu ${brl(Math.round((subiu.total - subiu.antes) / 100) * 100).replace(/,00$/, '')} em relação ao mês passado.`);
+  const partes = [g.cats.length === 1 ? `Tudo foi em ${nome(top.cat)}.` : `${nome(top.cat)} é a maior fatia (${Math.round(top.pct * 100)}%).`];
+  const subiu = g.cats.filter(subiuDeVerdade).sort((a, b) => (b.total - b.antes) - (a.total - a.antes))[0];
+  if (subiu) {
+    const p = periodoComparado(g);
+    const contra = `em relação a ${p.curto}`;
+    if (subiu === top) return `${partes[0].replace(/\.$/, '')} e subiu ${diferencaReais(subiu)} ${contra}.`; // sem repetir o nome
+    partes.push(`${nome(subiu.cat)} subiu ${diferencaReais(subiu)} ${contra}.`);
+  }
   return partes.join(' ');
 }
