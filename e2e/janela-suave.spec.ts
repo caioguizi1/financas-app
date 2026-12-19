@@ -30,8 +30,10 @@ test.describe('Janela do ＋ sobe suave', () => {
     await cdp?.send('Emulation.setCPUThrottlingRate', { rate: 1 }); // o resto do teste em velocidade normal (máquina carregada no CI)
     const alto = await page.evaluate(() => window.innerHeight);
     expect(r.anim, 'a subida é a animação CSS (compositor)').toContain('sheet-sobe');
-    // 1º quadro com a janela: ainda lá embaixo (antes, com o celular ocupado, aparecia já no meio do caminho)
-    expect(r.ys[0], `1º quadro em ${r.ys[0]}px de ${alto}`).toBeGreaterThan(alto * 0.85);
+    // 1º quadro com a janela: ainda lá embaixo. Antes, com o celular ocupado, aparecia no meio do caminho (307 px de 844).
+    // No Chromium (CPU 4×) medimos o 1º quadro de verdade; o WebKit do CI amostra 1–2 quadros depois (v2.75.0: 702 de 844),
+    // então lá o limite é mais folgado — continua bem longe do "meio do caminho".
+    expect(r.ys[0], `1º quadro em ${r.ys[0]}px de ${alto}`).toBeGreaterThan(alto * (browserName === 'chromium' ? 0.85 : 0.6));
     // sobe passando por posições intermediárias (não "pula"): pelo menos 6 quadros entre o pé e o lugar final
     const final = r.ys[r.ys.length - 1];
     const meio = r.ys.filter((y) => y < alto * 0.85 && y > final + 4);
@@ -52,7 +54,7 @@ test.describe('Janela do ＋ sobe suave', () => {
     await page.locator('.tab', { hasText: 'Início' }).click(); await page.waitForTimeout(400);
     // abre de novo: sobe de novo do pé
     const r2 = await gravarAbertura(page);
-    expect(r2.ys[0]).toBeGreaterThan(alto * 0.85);
+    expect(r2.ys[0]).toBeGreaterThan(alto * (browserName === 'chromium' ? 0.85 : 0.6));
     expect(erros).toEqual([]);
   });
 });
