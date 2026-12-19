@@ -3,7 +3,7 @@ import { MontadaVisivel } from './Lista';
 import { createContext, useContext, useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { closeSheet, pedirFechar, useUI } from '../store';
 import { ITrash } from './Icons';
-import { spring, springSheet } from './motion';
+import { spring } from './motion';
 
 /** Janela que sobe de baixo, no padrão iOS. */
 export function SheetHost() {
@@ -126,11 +126,14 @@ function SheetFrame({ children, k, rolagem }: { children: ReactNode; k: number; 
   }, [offset, k]);
 
   return (
-    <m.div className="sheet-layer" initial="hidden" animate="shown" exit="hidden">
-      <m.div className="veil-wrap" variants={{ hidden: { opacity: 0, transition: { duration: 0.2 } }, shown: { opacity: 1 } }} transition={{ duration: 0.18 }}>
+    // v2.74.3: a SUBIDA é animação CSS (roda no compositor e começa no 1º quadro em que a janela aparece).
+    // Antes era a mola do motion em JS: o trabalho de montar a janela (no toque do ＋) comia os primeiros quadros
+    // e ela surgia já no meio do caminho, rápida demais — "não tá suave". A DESCIDA continua no motion.
+    <m.div className="sheet-layer" initial={false} animate="shown" exit="hidden">
+      <m.div className="veil-wrap entra" variants={{ hidden: { opacity: 0, transition: { duration: 0.2 } }, shown: { opacity: 1 } }}>
         <m.div className="veil" style={{ opacity: veil }} onClick={pedirFechar} />
       </m.div>
-      <m.div className="sheet-pos" variants={{ hidden: { y: '100%', transition: { duration: 0.26, ease: [0.32, 0, 0.67, 0] } }, shown: { y: 0 } }} transition={springSheet}>
+      <m.div className="sheet-pos entra" variants={{ hidden: { y: '100%', transition: { duration: 0.26, ease: [0.32, 0, 0.67, 0] } }, shown: { y: 0 } }}>
         <m.div className="sheet" role="dialog" aria-modal="true" style={{ y: offset }} data-sheet={k}>
           <div className="grab-zone" ref={grabRef}><div className="grab" /></div>
           <div className="sheet-body" ref={bodyRef}><SheetKey.Provider value={k}>{children}</SheetKey.Provider></div>

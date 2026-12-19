@@ -275,6 +275,13 @@ button.item:active { background: var(--card2) }
 .veil-wrap { position: absolute; inset: 0 }
 .veil { position: absolute; inset: 0; background: rgba(4, 3, 10, 0.6) }
 .sheet-pos { position: absolute; left: 0; right: 0; bottom: 0; max-width: 520px; margin: 0 auto }
+/* v2.74.3: subida da janela no compositor, na curva das janelas do iOS. Só "backwards": depois de subir, quem manda é o
+   motion (a descida), sem a animação travar a janela no lugar. */
+@keyframes sheet-sobe { from { transform: translate3d(0, 100%, 0) } to { transform: translate3d(0, 0, 0) } }
+@keyframes veu-entra { from { opacity: 0 } to { opacity: 1 } }
+.sheet-pos.entra { animation: sheet-sobe .46s cubic-bezier(.32, .72, 0, 1) backwards }
+.veil-wrap.entra { animation: veu-entra .3s ease-out backwards }
+@media (prefers-reduced-motion: reduce) { .sheet-pos.entra { animation: none } .veil-wrap.entra { animation-duration: .15s } }
 .sheet {
   position: relative; max-height: 94dvh; display: flex; flex-direction: column; will-change: transform;
   background: linear-gradient(180deg, rgba(26, 22, 44, 0.985), rgba(14, 12, 24, 0.985));
