@@ -347,6 +347,10 @@ button.item:active { background: var(--card2) }
 .smart-ico span { display: block; line-height: 1 }
 .smart-hint { font-size: 13px; color: var(--mut); padding: 8px 4px 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis }
 .smart-hint b { color: var(--text); font-weight: 600 }
+/* v2.75: autocompletar do nome — só o nome, a parte digitada em negrito */
+.nomes-sug { margin-top: 8px; gap: 8px }
+.nome-sug { padding: 7px 14px; font-weight: 500; color: var(--mut); border: 1px solid var(--line) }
+.nome-sug b { color: var(--text); font-weight: 650 }
 .smart-hint .spark { margin-right: 4px }
 
 @media (hover: hover) {

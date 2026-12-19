@@ -24,6 +24,7 @@ import { Aviso } from '../ui/Aviso';
 import { ParcelasEmAndamento } from '../ui/Antecipar';
 import { lancamentosParecidos, type Parecido } from '../lib/repetido';
 import { horaDeMs } from '../lib/hora';
+import { filtrarNomes, indiceNomes, prefixoDigitado } from '../lib/sugestaoNome';
 
 /** `inicial`: um lançamento NOVO já preenchido (ex.: vindo do simulador). */
 export function QuickAdd({ lanc, inicial }: { lanc?: Lancamento; inicial?: Partial<Lancamento> }) {
@@ -41,6 +42,12 @@ export function QuickAdd({ lanc, inicial }: { lanc?: Lancamento; inicial?: Parti
   const [parecidos, setParecidos] = useState<Parecido[] | null>(null); // v2.74: "parece que já foi lançado"
 
   const sug = useMemo(() => sugerir(l.desc, l.tipo, D.aprendido), [l.desc, l.tipo, D.aprendido]);
+  // v2.75: autocompletar do nome (só em lançamento novo). O índice é montado quando você começa a digitar,
+  // não na abertura da janela; depois, cada letra só filtra.
+  const digitando = novo && !!l.desc.trim();
+  const indice = useMemo(() => (digitando ? indiceNomes(D, l.tipo, today(), nomeExib) : null), [digitando, l.tipo, D.lancamentos]); // eslint-disable-line react-hooks/exhaustive-deps
+  const [nomeEscolhido, setNomeEscolhido] = useState<string | null>(null);
+  const nomesSug = indice && nomeEscolhido !== l.desc ? filtrarNomes(indice, l.desc) : [];
 
   const cats = useMemo(() => {
     const list = l.tipo === 'saida' ? CAT_OUT : CAT_IN;
@@ -194,6 +201,18 @@ export function QuickAdd({ lanc, inicial }: { lanc?: Lancamento; inicial?: Parti
       <div className="sl-mid" data-scroll>
 
       <SmartDesc value={l.desc} onChange={(desc) => set({ desc })} ico={ico} cat={cat} placeholder={l.tipo === 'saida' ? 'Com o quê? (ex: ração, uber, ifood)' : 'De onde veio? (ex: freela)'} />
+      {nomesSug.length > 0 && (
+        <div className="chips scroll nomes-sug" role="group" aria-label="Nomes que você já usou">
+          {nomesSug.map((x) => {
+            const p = prefixoDigitado(x.nome, l.desc);
+            return (
+              <button key={x.k} type="button" className="chip nome-sug" onClick={() => { setNomeEscolhido(x.nome); set({ desc: x.nome }); }}>
+                {p ? <><b>{x.nome.slice(0, p)}</b>{x.nome.slice(p)}</> : <b>{x.nome}</b>}
+              </button>
+            );
+          })}
+        </div>
+      )}
       <SmartHint sug={sug} aplicada={usaSug} atual={cat} onUsar={() => { setManual(true); set({ cat: sug!.cat }); }} />
 
       <div className="chips scroll" ref={chipsRef} style={{ marginTop: 10 }}>
