@@ -1,12 +1,19 @@
 import { animate, m, useMotionValue, useTransform } from 'motion/react';
-import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useId, useRef, useState, type KeyboardEvent as KE, type PointerEvent as PE, type ReactNode } from 'react';
 import { AnimatePresence } from 'motion/react';
 import { brl, centsToStr } from '../lib/money';
 import { useValoresOcultos, valoresOcultos } from '../lib/oculto';
 
 /* ---------- valor grande que reage a cada dígito ---------- */
 export function AmountDisplay({ value, compact, onClick, ativo }: { value: number; compact?: boolean; onClick?: () => void; ativo?: boolean }) {
-  const toque = onClick ? { role: 'button', tabIndex: 0, onClick, 'aria-label': ativo ? 'Valor (editando)' : 'Alterar valor', 'data-amount': '' } : {};
+  // v2.74.2: o teclado abre no toque (sem esperar tirar o dedo); click sem ponteiro (teclado físico) também abre
+  const tocou = useRef(0);
+  const toque = onClick ? {
+    role: 'button', tabIndex: 0, 'aria-label': ativo ? 'Valor (editando)' : 'Alterar valor', 'data-amount': '',
+    onPointerDown: (e: PE<HTMLDivElement>) => { if (e.button > 0) return; tocou.current = performance.now(); onClick(); },
+    onClick: () => { if (performance.now() - tocou.current > 400) onClick(); },
+    onKeyDown: (e: KE<HTMLDivElement>) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onClick(); } },
+  } : {};
   return (
     <div className={`amount ${value ? '' : 'zero'} ${compact ? 'compact' : ''} ${onClick ? 'tap' : ''} ${ativo ? 'ativo' : ''}`} {...toque}>
       {/* pulso a cada dígito em CSS (antes: um componente animado por valor, caro ao abrir a janela) */}
@@ -47,7 +54,7 @@ export function Keypad({ value, onChange, small }: { value: number; onChange: (v
   const id = useId();
   const ref = useRef({ value, onChange });
   ref.current = { value, onChange };
-  const segurar = useRef<{ t?: ReturnType<typeof setTimeout>; limpou: boolean }>({ limpou: false });
+  const segurar = useRef<{ t?: ReturnType<typeof setTimeout> }>({});
 
   const press = (k: string) => {
     const { onChange: set, value: v } = ref.current;
@@ -74,16 +81,30 @@ export function Keypad({ value, onChange, small }: { value: number; onChange: (v
     };
   }, [id]);
 
+  // v2.74.2: a tecla vale no toque (pointerdown), como no teclado do iPhone — antes valia ao tirar o dedo (click):
+  // cada dígito aparecia um instante depois e, digitando rápido com os dois polegares, o Safari às vezes não
+  // disparava o click e o dígito "sumia". O click que vem depois do toque é ignorado; o click sem ponteiro
+  // (Enter/espaço num teclado físico, leitor de tela) continua valendo.
+  const tocou = useRef(0);
+  const naTecla = (k: string, e: PE) => {
+    if (e.button > 0) return;
+    tocou.current = performance.now();
+    if (k === '⌫') {
+      // segurar o ⌫ limpa o valor (como no teclado do iPhone, sem perder nada sem querer)
+      soltar();
+      segurar.current.t = setTimeout(() => { ref.current.onChange(0); navigator.vibrate?.(10); }, 550);
+    }
+    press(k);
+  };
+
   return (
     <div className={`keys ${small ? 'small' : ''}`}>
       {KEYS.map((k) => (
-        <button key={k} className="key" aria-label={k === '⌫' ? 'Apagar' : k}
-          onClick={() => { if (k === '⌫' && segurar.current.limpou) { segurar.current.limpou = false; return; } press(k); }}
-          {...(k === '⌫' ? {
-            // segurar o ⌫ limpa o valor (como no teclado do iPhone, sem perder nada sem querer)
-            onPointerDown: () => { segurar.current.limpou = false; soltar(); segurar.current.t = setTimeout(() => { segurar.current.limpou = true; ref.current.onChange(0); navigator.vibrate?.(10); }, 550); },
-            onPointerUp: soltar, onPointerLeave: soltar, onPointerCancel: soltar, onContextMenu: (e: { preventDefault: () => void }) => e.preventDefault(),
-          } : {})}>
+        <button key={k} type="button" className="key" aria-label={k === '⌫' ? 'Apagar' : k}
+          onPointerDown={(e) => naTecla(k, e)}
+          onClick={(e) => { if (e.detail === 0 && performance.now() - tocou.current > 400) press(k); }}
+          {...(k === '⌫' ? { onPointerUp: soltar, onPointerLeave: soltar, onPointerCancel: soltar } : {})}
+          onContextMenu={(e) => e.preventDefault()}>
           {k}
         </button>
       ))}

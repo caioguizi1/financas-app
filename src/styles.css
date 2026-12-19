@@ -256,7 +256,7 @@ button.item:active { background: var(--card2) }
 .amount.zero .v { color: var(--dim) }
 .amount.compact { padding: 8px 0 4px } .amount.compact .v { font-size: 42px }
 .keys { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 8px }
-.key { height: 54px; border-radius: 16px; background: var(--card2); border: 1px solid var(--line); font-size: 24px; font-weight: 550 }
+.key { height: 54px; border-radius: 16px; background: var(--card2); border: 1px solid var(--line); font-size: 24px; font-weight: 550; touch-action: manipulation; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none }
 .key:active { background: var(--card3) }
 .keys.small .key { height: 46px; font-size: 22px }
 
