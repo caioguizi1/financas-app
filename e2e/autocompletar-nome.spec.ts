@@ -37,7 +37,7 @@ test.describe('Autocompletar do nome no ＋', () => {
 
     await campo(page).pressSequentially('U', { delay: 40 });
     await expect(chips(page)).toHaveText(['Uber', 'Uber Eats']);
-    await expect(chips(page).first().locator('b')).toHaveText('U'); // a parte digitada em negrito
+    await expect(chips(page).first().locator('.dig')).toHaveText('U'); // a parte digitada mais discreta; o resto em destaque
     await expect(page.locator('.sheet .nomes-sug')).not.toContainText('R$'); // sem valor, só o nome
     await campo(page).pressSequentially('b', { delay: 40 });
     await expect(chips(page)).toHaveText(['Uber', 'Uber Eats']);
@@ -98,6 +98,14 @@ test.describe('Autocompletar do nome no ＋', () => {
       await campo(page).pressSequentially('u', { delay: 40 });
       await expect(chips(page)).toHaveCount(2);
       await page.waitForTimeout(300);
+      // v2.75.1: respiro entre o campo e as sugestões (antes 0 px — a margem era anulada por .chips.scroll)
+      const campoBox = (await page.locator('.sheet .smart-desc').boundingBox())!;
+      const linhaBox = (await page.locator('.sheet .nomes-sug').boundingBox())!;
+      expect(Math.round(linhaBox.y - (campoBox.y + campoBox.height))).toBeGreaterThanOrEqual(10);
+      // pílula com borda visível e diferente das categorias
+      const [borda, bordaCat] = await page.evaluate(() => [getComputedStyle(document.querySelector('.nome-sug')!).borderTopColor, getComputedStyle(document.querySelector('.sheet .chip:not(.on)')!).borderTopColor]);
+      expect(borda).not.toBe(bordaCat);
+      expect(borda).not.toMatch(/rgba\(\d+, \d+, \d+, 0\)|transparent/);
       await semProblemas(page);
       await evidencia(page, info, `sugestões · ${largura}px ${tema}`);
     });

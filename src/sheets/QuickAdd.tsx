@@ -203,11 +203,13 @@ export function QuickAdd({ lanc, inicial }: { lanc?: Lancamento; inicial?: Parti
       <SmartDesc value={l.desc} onChange={(desc) => set({ desc })} ico={ico} cat={cat} placeholder={l.tipo === 'saida' ? 'Com o quê? (ex: ração, uber, ifood)' : 'De onde veio? (ex: freela)'} />
       {nomesSug.length > 0 && (
         <div className="chips scroll nomes-sug" role="group" aria-label="Nomes que você já usou">
+          <span className="nomes-sug-ico" aria-hidden><Ico n="historico" size={15} /></span>
           {nomesSug.map((x) => {
             const p = prefixoDigitado(x.nome, l.desc);
+            // v2.75.1: o que falta completar em destaque; o que você já digitou mais discreto
             return (
-              <button key={x.k} type="button" className="chip nome-sug" onClick={() => { setNomeEscolhido(x.nome); set({ desc: x.nome }); }}>
-                {p ? <><b>{x.nome.slice(0, p)}</b>{x.nome.slice(p)}</> : <b>{x.nome}</b>}
+              <button key={x.k} type="button" className="nome-sug" onClick={() => { setNomeEscolhido(x.nome); set({ desc: x.nome }); }}>
+                {p ? <><span className="dig">{x.nome.slice(0, p)}</span>{x.nome.slice(p)}</> : x.nome}
               </button>
             );
           })}

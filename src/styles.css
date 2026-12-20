@@ -347,10 +347,19 @@ button.item:active { background: var(--card2) }
 .smart-ico span { display: block; line-height: 1 }
 .smart-hint { font-size: 13px; color: var(--mut); padding: 8px 4px 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis }
 .smart-hint b { color: var(--text); font-weight: 600 }
-/* v2.75: autocompletar do nome — só o nome, a parte digitada em negrito */
-.nomes-sug { margin-top: 8px; gap: 8px }
-.nome-sug { padding: 7px 14px; font-weight: 500; color: var(--mut); border: 1px solid var(--line) }
-.nome-sug b { color: var(--text); font-weight: 650 }
+/* v2.75.1: autocompletar do nome — pílulas com leve cor de destaque, respiro do campo, ícone de histórico.
+   (v2.75.0 ficava colada no campo e com a borda apagada, igual às categorias) */
+.chips.scroll.nomes-sug { margin-top: 10px; margin-bottom: 2px; gap: 8px; align-items: center; animation: sug-entra 0.16s ease-out }
+@keyframes sug-entra { from { opacity: 0; transform: translateY(-4px) } }
+.nomes-sug-ico { flex: none; display: grid; place-items: center; width: 28px; height: 34px; color: var(--acc-hi) }
+.nomes-sug-ico .lucide { margin: 0 }
+.nome-sug { flex: none; height: 34px; padding: 0 15px; border-radius: 999px; font-size: 14.5px; font-weight: 650; white-space: nowrap; color: var(--text);
+  background: color-mix(in srgb, var(--acc) 13%, var(--card2)); border: 1px solid color-mix(in srgb, var(--acc-hi) 38%, transparent); transition: background 0.15s, transform 0.1s }
+.nome-sug .dig { font-weight: 450; color: color-mix(in srgb, var(--text) 80%, transparent) }
+.nome-sug:active { transform: scale(0.95); background: color-mix(in srgb, var(--acc) 22%, var(--card2)) }
+[data-theme='light'] .nome-sug { background: color-mix(in srgb, var(--acc) 7%, #fff); border-color: color-mix(in srgb, var(--acc) 30%, transparent); box-shadow: 0 1px 3px rgba(40, 25, 110, 0.08) }
+[data-theme='light'] .nomes-sug-ico { color: var(--acc) }
+@media (prefers-reduced-motion: reduce) { .chips.scroll.nomes-sug { animation: none } }
 .smart-hint .spark { margin-right: 4px }
 
 @media (hover: hover) {
