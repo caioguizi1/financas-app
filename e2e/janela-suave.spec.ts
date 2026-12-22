@@ -8,7 +8,7 @@ import { abrir, evidencia } from './util';
  * Agora a subida é animação CSS (compositor): começa no 1º quadro em que a janela existe, sempre do pé da tela,
  * na curva das janelas do iOS. A descida continua no motion.
  */
-type Gravacao = { ts: number[]; ys: number[]; anim: string[]; terminou: boolean; estado: string };
+type Gravacao = { ts: number[]; ys: number[]; anim: string[]; terminou: boolean; estado: string; quadros: string[] };
 /**
  * Grava a posição da janela a cada quadro, do toque no ＋ até a animação de subida TERMINAR (+5 quadros).
  * v2.75.3: antes era uma janela fixa de 800 ms; no Safari do CI (máquina lenta e variável) a última amostra às vezes
@@ -16,7 +16,7 @@ type Gravacao = { ts: number[]; ys: number[]; anim: string[]; terminou: boolean;
  * guarda o estado da janela no fim (quantas existem, transform, animações) para a falha dizer o que viu.
  */
 const gravarAbertura = (page: import('@playwright/test').Page) => page.evaluate(() => new Promise<Gravacao>((res) => {
-  const ts: number[] = [], ys: number[] = []; const t0 = performance.now(); let anim: string[] = [];
+  const ts: number[] = [], ys: number[] = [], quadros: string[] = []; const t0 = performance.now(); let anim: string[] = [];
   const alturaTela = window.innerHeight; let terminou = false, depois = 0, esperando = false;
   const estado = () => {
     const ps = [...document.querySelectorAll<HTMLElement>('.sheet-pos')];
@@ -27,13 +27,16 @@ const gravarAbertura = (page: import('@playwright/test').Page) => page.evaluate(
     const now = performance.now(), s = [...document.querySelectorAll<HTMLElement>('.sheet-pos')].pop();
     if (s) {
       ts.push(now - t0); ys.push(Math.min(Math.round(s.getBoundingClientRect().top), alturaTela));
+      // diagnóstico por quadro: tempo · altura da janela · altura do .sheet · topo da camada · altura da tela · max-height do .sheet
+      const sh = s.querySelector<HTMLElement>('.sheet'), ly = s.closest<HTMLElement>('.sheet-layer');
+      quadros.push(`${Math.round(now - t0)}ms h${Math.round(s.getBoundingClientRect().height)} sh${sh ? Math.round(sh.getBoundingClientRect().height) : '-'} ly${ly ? Math.round(ly.getBoundingClientRect().top) : '-'} vh${window.innerHeight} mx${sh ? getComputedStyle(sh).maxHeight : '-'}`);
       const a = s.getAnimations().find((x) => (x as CSSAnimation).animationName === 'sheet-sobe');
       if (!anim.length) anim = s.getAnimations().map((x) => (x as CSSAnimation).animationName ?? x.constructor.name);
       if (a && !esperando) { esperando = true; a.finished.then(() => { terminou = true; }, () => { terminou = true; }); }
       if (!a && esperando) terminou = true;
     }
     if (terminou) depois++;
-    if (depois > 5 || now - t0 > 3000) res({ ts, ys, anim, terminou, estado: estado() });
+    if (depois > 5 || now - t0 > 3000) res({ ts, ys, anim, terminou, estado: estado(), quadros });
     else requestAnimationFrame(loop);
   };
   requestAnimationFrame(loop);
@@ -58,7 +61,7 @@ test.describe('Janela do ＋ sobe suave', () => {
     // onde a janela fica parada (lido depois, com calma) — e a gravação termina nela
     await page.waitForTimeout(250);
     const parada = await page.locator('.sheet-pos').evaluate((e) => Math.round(e.getBoundingClientRect().top));
-    const diag = `posições: ${JSON.stringify(r.ys)} · parada em ${parada} · ${r.estado}`;
+    const diag = `posições: ${JSON.stringify(r.ys)} · parada em ${parada} · ${r.estado} · quadros: ${r.quadros.join(' | ')}`;
     expect(parada, `a janela subiu e ficou em cima · ${diag}`).toBeLessThan(alto * 0.5);
     expect(Math.abs(r.ys[r.ys.length - 1] - parada), `a gravação termina na janela parada · ${diag}`).toBeLessThanOrEqual(2);
     // sobe sem voltar pra trás (nenhum quadro mais baixo que o anterior)
