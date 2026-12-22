@@ -29,6 +29,22 @@ export function ano13(hoje: string) {
   return hoje > `${y}-12-20` ? y + 1 : y;
 }
 
+/** É um lançamento do 13º? Pelo nome que o app dá ("13º salário · 2ª parcela") e pelos jeitos comuns de escrever. */
+export const eh13 = (desc: string) => /^(13 ?(º|o|°)?|decimo terceiro)( |$|·|-)/.test(desc.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim());
+
+/**
+ * v2.75.2 — lembrete "O 13º está chegando" na Início. Só em nov/dez do ano do 13º, até 20/12, com renda cadastrada,
+ * sem nenhum lançamento do 13º naquele ano e sem ter tocado "Agora não".
+ * Antes: depois de 20/12 o ano13 vira o seguinte, e a condição "ano13 > ano atual" fazia o aviso voltar de 21 a 31/12
+ * cobrando o 13º do ANO QUE VEM — logo depois de você ter recebido o deste ano.
+ */
+export function mostrarLembrete13(lancs: { desc: string; data: string }[], hoje: string, temRenda: boolean, dispensados: string[] = []): boolean {
+  const y = +hoje.slice(0, 4), mes = +hoje.slice(5, 7);
+  if (!temRenda || mes < 11 || hoje > `${y}-12-20`) return false;
+  if (dispensados.includes(`13-${y}`)) return false;
+  return !lancs.some((l) => l.data.startsWith(String(y)) && eh13(l.desc));
+}
+
 export const EXTRAS: ExtraModelo[] = [
   {
     k: '13', nome: '13º salário', ico: '🎄', cat: 'salario',

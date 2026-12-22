@@ -10,7 +10,7 @@ import { ParaOndeFoi } from '../ui/ParaOndeFoi';
 import { AjustarSaldo } from '../sheets/Misc';
 import { ExtraSheet } from '../sheets/Extras';
 import { rendaAtual } from '../sheets/Renda';
-import { ano13 } from '../lib/extras';
+import { ano13, mostrarLembrete13 } from '../lib/extras';
 import { mutate } from '../store';
 import { InsightsStrip } from '../ui/Insights';
 import { Lista } from '../ui/Lista';
@@ -80,8 +80,7 @@ export function Home() {
   // nov/dez: lembrar do 13º se ainda não está na previsão
   const a13 = ano13(t);
   const chave13 = `13-${a13}`;
-  const mostra13 = (now.getMonth() >= 10 || a13 > now.getFullYear()) && t <= `${a13}-12-20` && rendaAtual().length > 0
-    && !D.lancamentos.some((l) => l.desc.startsWith('13º') && l.data.startsWith(String(a13))) && !(D.dispensados ?? []).includes(chave13);
+  const mostra13 = mostrarLembrete13(D.lancamentos, t, rendaAtual().length > 0, D.dispensados);
   const sp = scrubI != null ? vm.fut[scrubI] : null;
   const spEvs = sp ? agruparFaturas(vm.p.evs.filter((e) => e.data === sp.d), D.cartoes) : [];
   const shown = sp ? sp.v : vm.hoje;
