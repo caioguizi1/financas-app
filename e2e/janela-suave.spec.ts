@@ -62,6 +62,7 @@ test.describe('Janela do ＋ sobe suave', () => {
     await page.waitForTimeout(250);
     const parada = await page.locator('.sheet-pos').evaluate((e) => Math.round(e.getBoundingClientRect().top));
     const diag = `posições: ${JSON.stringify(r.ys)} · parada em ${parada} · ${r.estado} · quadros: ${r.quadros.join(' | ')}`;
+    console.log(`DIAG ${browserName} ${diag}`);
     expect(parada, `a janela subiu e ficou em cima · ${diag}`).toBeLessThan(alto * 0.5);
     expect(Math.abs(r.ys[r.ys.length - 1] - parada), `a gravação termina na janela parada · ${diag}`).toBeLessThanOrEqual(2);
     // sobe sem voltar pra trás (nenhum quadro mais baixo que o anterior)

@@ -1,0 +1,23 @@
+name: Diagnóstico Safari (temporário)
+on:
+  push:
+    branches: [diag-safari]
+permissions:
+  contents: read
+jobs:
+  safari:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npx vite build
+      - run: npx playwright install --with-deps webkit
+      - name: janela-suave no Safari, 4×
+        run: npx playwright test e2e/janela-suave.spec.ts --project=safari --repeat-each=4 --retries=0 --reporter=line || true
+        env:
+          CI: '1'
